@@ -47,3 +47,9 @@ First open asks for the Home role; while it is not the default, it asks again at
 ## Not fixed
 - #793 (light theme text turning white on HyperOS with a custom theme): not reproducible without
   the device; `forceDarkAllowed` is already off.
+
+## Signing key
+The key is never in the repository: it lives only in the four Actions secrets and in the owner's
+own backup. Without it nobody can build an APK Android accepts as an update to this one. The
+updater also refuses a release file that is not under this repository's own release URL, and
+deletes any download not signed with the installed copy's key before the installer sees it.

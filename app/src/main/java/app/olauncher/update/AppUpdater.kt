@@ -2,6 +2,8 @@ package app.olauncher.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -17,6 +19,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 /**
  * Self-updates from this fork's GitHub releases. CI replaces the `latest` pre-release on every
@@ -129,7 +132,13 @@ object AppUpdater {
                     ?: (0 until assets.length()).map { assets.getJSONObject(it) }
                         .firstOrNull { it.optString("name").endsWith(".apk") }
                     ?: return@withContext null
-                Release(commit, apk.getString("browser_download_url"), apk.optLong("size", -1L))
+                val url = apk.getString("browser_download_url")
+                // Only this repository's own release files, over HTTPS
+                if (!url.startsWith("https://github.com/${BuildConfig.UPDATE_REPO}/releases/download/")) {
+                    Log.w(TAG, "Release asset is not from this repository: $url")
+                    return@withContext null
+                }
+                Release(commit, url, apk.optLong("size", -1L))
             } finally {
                 conn.disconnect()
             }
@@ -200,8 +209,50 @@ object AppUpdater {
             }
         }
 
+    private fun certDigests(signatures: Array<Signature>?): Set<String> =
+        signatures.orEmpty().map { sig ->
+            MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+        }.toSet()
+
+    @Suppress("DEPRECATION")
+    private fun signerDigests(context: Context, archive: File?): Set<String> {
+        val pm = context.packageManager
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = if (archive == null)
+                pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+            else pm.getPackageArchiveInfo(archive.path, PackageManager.GET_SIGNING_CERTIFICATES)
+            val si = info?.signingInfo ?: return emptySet()
+            certDigests(if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory)
+        } else {
+            val info = if (archive == null)
+                pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+            else pm.getPackageArchiveInfo(archive.path, PackageManager.GET_SIGNATURES)
+            certDigests(info?.signatures)
+        }
+    }
+
+    /**
+     * True when [apk] is this app, signed with a key this installed copy was signed with. Android
+     * refuses a mismatched update anyway; checking first means a wrong or tampered file is
+     * deleted and never reaches the installer.
+     */
+    fun isSignedLikeThisApp(context: Context, apk: File): Boolean = try {
+        val pm = context.packageManager
+        val archive = pm.getPackageArchiveInfo(apk.path, 0)
+        val mine = signerDigests(context, null)
+        val theirs = signerDigests(context, apk)
+        archive?.packageName == context.packageName && mine.isNotEmpty() && theirs.isNotEmpty() && theirs.any { it in mine }
+    } catch (e: Exception) {
+        Log.w(TAG, "Signature check failed: ${e.message}")
+        false
+    }
+
     /** Hands the APK to the system installer, which replaces this app in place (same key). */
     fun install(context: Context, apk: File) {
+        if (!isSignedLikeThisApp(context, apk)) {
+            apk.delete()
+            error("The downloaded file is not signed by this launcher's key")
+        }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
         context.startActivity(
             Intent(Intent.ACTION_VIEW)
