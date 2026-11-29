@@ -3,20 +3,22 @@
 Installs beside the store version as `app.olauncher.plus`, named "Olauncher+".
 
 ## Updates
-CI (`.github/workflows/build.yml`) builds a signed release APK on every push and, on `main`,
-replaces the `latest` release, targeted at the pushed commit. Each main build carries its commit
-(`BuildConfig.UPDATE_COMMIT`); when the launcher returns to the home screen it asks GitHub (at most
-every 30 minutes) for that release and, when the commit differs, shows an update dialog that
-downloads `olauncher.apk` (resuming a dropped download) and opens the system installer.
-Settings → Check for updates asks at once.
+Builds are signed outside CI, because the signing key is never in the repository, and published
+on the `apk` branch by `scripts/publish-apk.sh` (signed `olauncher.apk` plus `version.json`
+naming the source commit). Each published build carries its commit (`BuildConfig.UPDATE_COMMIT`);
+when the launcher returns to the home screen it reads `version.json` from that branch (at most
+every 30 minutes) and, when the commit differs, shows an update dialog that downloads the APK
+(resuming a dropped download) and opens the system installer. Settings → Check for updates asks
+at once.
+
+Download link: https://github.com/behradmoeini/launcher-minimal/raw/apk/olauncher.apk
 
 It asks rather than locks: a launcher that blocks itself while GitHub is unreachable or an install
 fails leaves the phone with no home screen. The dialog comes back every time home does until the
 update is installed.
 
-Needs: a public repository, and four secrets so every build is signed with the same key:
-`APK_KEYSTORE_BASE64`, `APK_KEYSTORE_PASSWORD`, `APK_KEY_ALIAS`, `APK_KEY_PASSWORD`. Without them
-CI builds a debug APK and publishes nothing.
+CI (`.github/workflows/build.yml`) builds every push as a check. If the four `APK_*` secrets are
+ever added it also signs and publishes a `latest` release, which the app does not read.
 
 ## Default launcher
 First open asks for the Home role; while it is not the default, it asks again at most once a day.
@@ -49,7 +51,7 @@ First open asks for the Home role; while it is not the default, it asks again at
   the device; `forceDarkAllowed` is already off.
 
 ## Signing key
-The key is never in the repository: it lives only in the four Actions secrets and in the owner's
-own backup. Without it nobody can build an APK Android accepts as an update to this one. The
-updater also refuses a release file that is not under this repository's own release URL, and
+The key is never in the repository: it lives only with the owner (and in the session that
+publishes a build). Without it nobody can build an APK Android accepts as an update to this one. The
+updater only downloads from this repository's own `apk` branch, and
 deletes any download not signed with the installed copy's key before the installer sees it.

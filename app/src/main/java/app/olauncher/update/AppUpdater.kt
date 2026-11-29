@@ -22,9 +22,9 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Self-updates from this fork's GitHub releases. CI replaces the `latest` pre-release on every
- * push to main and targets it at the pushed commit; a build whose commit differs from that one is
- * out of date and asks to be replaced.
+ * Self-updates from this fork's "apk" branch. Each published build names the source commit it
+ * was built from in version.json; a build whose commit differs is out of date and asks to be
+ * replaced. scripts/publish-apk.sh builds, signs and publishes.
  *
  * A launcher never locks itself while an update is pending: GitHub being down or an install
  * failing would leave the phone with no home screen. It asks again every time the home screen
@@ -42,8 +42,10 @@ object AppUpdater {
     val currentCommit: String get() = BuildConfig.UPDATE_COMMIT
     val enabled: Boolean get() = currentCommit.isNotBlank() && BuildConfig.UPDATE_REPO.isNotBlank()
 
-    private val releaseApi: String
-        get() = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/tags/latest"
+    // Builds are signed outside CI (the signing key is kept out of the repository) and
+    // published on the "apk" branch: version.json names the commit, olauncher.apk is the file.
+    private val branchBase: String
+        get() = "https://raw.githubusercontent.com/${BuildConfig.UPDATE_REPO}/apk/"
 
     /** True when the last check could not reach GitHub. */
     @Volatile
@@ -107,43 +109,30 @@ object AppUpdater {
 
     private suspend fun fetchLatest(): Release? = withContext(Dispatchers.IO) {
         try {
-            val conn = URL(releaseApi).openConnection() as HttpURLConnection
+            // A query string sidesteps the CDN's few-minute cache of the file
+            val conn = URL(branchBase + "version.json?t=" + System.currentTimeMillis()).openConnection() as HttpURLConnection
             conn.connectTimeout = 10_000
             conn.readTimeout = 15_000
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
             conn.setRequestProperty("User-Agent", "olauncher-updater")
+            conn.useCaches = false
             try {
                 if (conn.responseCode != HttpURLConnection.HTTP_OK) {
-                    Log.w(TAG, "Release check answered ${conn.responseCode}")
+                    Log.w(TAG, "Version check answered ${conn.responseCode}")
                     return@withContext null
                 }
                 val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                // CI creates the release with --target <full sha>. A branch name would never
-                // equal a commit and would ask for an update on every launch.
-                val commit = json.optString("target_commitish")
+                val commit = json.optString("commit")
                 if (!FULL_SHA.matches(commit)) {
-                    Log.w(TAG, "Release target is not a commit: $commit")
+                    Log.w(TAG, "Published version is not a commit: $commit")
                     return@withContext null
                 }
-                val assets = json.getJSONArray("assets")
-                val apk = (0 until assets.length())
-                    .map { assets.getJSONObject(it) }
-                    .firstOrNull { it.optString("name") == "olauncher.apk" }
-                    ?: (0 until assets.length()).map { assets.getJSONObject(it) }
-                        .firstOrNull { it.optString("name").endsWith(".apk") }
-                    ?: return@withContext null
-                val url = apk.getString("browser_download_url")
-                // Only this repository's own release files, over HTTPS
-                if (!url.startsWith("https://github.com/${BuildConfig.UPDATE_REPO}/releases/download/")) {
-                    Log.w(TAG, "Release asset is not from this repository: $url")
-                    return@withContext null
-                }
-                Release(commit, url, apk.optLong("size", -1L))
+                // Always this repository's own branch, over HTTPS: the URL is never taken from the file
+                Release(commit, branchBase + "olauncher.apk?v=" + commit, json.optLong("size", -1L))
             } finally {
                 conn.disconnect()
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Release check failed: ${e.message}")
+            Log.w(TAG, "Version check failed: ${e.message}")
             null
         }
     }
