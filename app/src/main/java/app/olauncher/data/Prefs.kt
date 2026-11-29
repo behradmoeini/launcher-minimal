@@ -17,6 +17,8 @@ class Prefs(context: Context) {
     private val LOCK_MODE = "LOCK_MODE"
     private val HOME_APPS_NUM = "HOME_APPS_NUM"
     private val AUTO_SHOW_KEYBOARD = "AUTO_SHOW_KEYBOARD"
+    private val HIDE_PRIVATE_SPACE = "HIDE_PRIVATE_SPACE"
+    private val DEFAULT_LAUNCHER_ASKED_AT = "DEFAULT_LAUNCHER_ASKED_AT"
     private val KEYBOARD_MESSAGE = "KEYBOARD_MESSAGE"
     private val DAILY_WALLPAPER = "DAILY_WALLPAPER"
     private val DAILY_WALLPAPER_URL = "DAILY_WALLPAPER_URL"
@@ -147,6 +149,15 @@ class Prefs(context: Context) {
     var autoShowKeyboard: Boolean
         get() = prefs.getBoolean(AUTO_SHOW_KEYBOARD, true)
         set(value) = prefs.edit { putBoolean(AUTO_SHOW_KEYBOARD, value).apply() }
+
+    /** Hides the Private Space row at the end of the app list (#790). */
+    var hidePrivateSpace: Boolean
+        get() = prefs.getBoolean(HIDE_PRIVATE_SPACE, false)
+        set(value) = prefs.edit { putBoolean(HIDE_PRIVATE_SPACE, value) }
+
+    var defaultLauncherAskedAt: Long
+        get() = prefs.getLong(DEFAULT_LAUNCHER_ASKED_AT, 0L)
+        set(value) = prefs.edit { putLong(DEFAULT_LAUNCHER_ASKED_AT, value) }
 
     var keyboardMessageShown: Boolean
         get() = prefs.getBoolean(KEYBOARD_MESSAGE, false)

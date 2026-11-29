@@ -44,12 +44,20 @@ import app.olauncher.helper.shareApp
 import app.olauncher.helper.showLauncherSelector
 import app.olauncher.helper.showMessageDialog
 import app.olauncher.helper.showToast
+import app.olauncher.update.AppUpdater
+import app.olauncher.update.UpdatePrompt
+import android.view.KeyEvent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        /** Opens straight into the app list, from the launcher's own shortcut or another app (#712). */
+        const val ACTION_OPEN_APP_DRAWER = "app.olauncher.action.OPEN_APP_DRAWER"
+    }
 
     private lateinit var prefs: Prefs
     private lateinit var navController: NavController
@@ -60,6 +68,7 @@ class MainActivity : AppCompatActivity() {
     private var profileReceiver: BroadcastReceiver? = null
     private var launcherAppsCallback: LauncherApps.Callback? = null
     private var messageDialog: OlDialog? = null
+    private lateinit var updatePrompt: UpdatePrompt
 
 //    override fun onBackPressed() {
 //        if (navController.currentDestination?.id != R.id.mainFragment)
@@ -85,6 +94,7 @@ class MainActivity : AppCompatActivity() {
 
         navController = this.findNavController(R.id.nav_host_fragment)
         viewModel = ViewModelProvider(this)[MainViewModel::class.java]
+        updatePrompt = UpdatePrompt(this)
 
         val onBackPressedCallback = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -100,12 +110,15 @@ class MainActivity : AppCompatActivity() {
             prefs.firstOpen = false
             prefs.firstOpenTime = System.currentTimeMillis()
             viewModel.setDefaultClockApp()
+            prefs.defaultLauncherAskedAt = System.currentTimeMillis()
             viewModel.resetLauncherLiveData.call()
         }
 
         initObservers(viewModel)
         viewModel.getAppList()
+        if (savedInstanceState == null && intent?.action == ACTION_OPEN_APP_DRAWER) viewModel.openAppDrawer.value = ""
         registerShortcutCallback()
+        publishAppDrawerShortcut()
         setupOrientation()
 
         window.addFlags(FLAG_LAYOUT_NO_LIMITS)
@@ -134,26 +147,52 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         isResumed = true
         viewModel.isPrivateSpaceToggling = false
-        viewModel.getAppList()
+        viewModel.refreshAppListIfStale()
+        checkForUpdate()
+        requestDefaultLauncherIfNeeded()
+    }
+
+    // A long press on the launcher's own icon (in another launcher, or pinned by an app such as a
+    // gesture tool) offers "App list", which opens straight into the drawer (#712).
+    private fun publishAppDrawerShortcut() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
+        try {
+            val sm = getSystemService(android.content.pm.ShortcutManager::class.java) ?: return
+            if (sm.dynamicShortcuts.any { it.id == "app_list" }) return
+            val shortcut = ShortcutInfo.Builder(this, "app_list")
+                .setShortLabel(getString(R.string.app_list))
+                .setIcon(android.graphics.drawable.Icon.createWithResource(this, R.mipmap.ic_launcher))
+                .setIntent(Intent(ACTION_OPEN_APP_DRAWER).setClass(this, MainActivity::class.java))
+                .build()
+            sm.addDynamicShortcuts(listOf(shortcut))
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     private fun registerShortcutCallback() {
         val launcherApps = getSystemService(LauncherApps::class.java)
         launcherAppsCallback = object : LauncherApps.Callback() {
-            override fun onPackageRemoved(packageName: String, user: android.os.UserHandle) = Unit
-            override fun onPackageAdded(packageName: String, user: android.os.UserHandle) = Unit
-            override fun onPackageChanged(packageName: String, user: android.os.UserHandle) = Unit
+            // Package events reload the cached app list right away when the launcher is in
+            // front, and mark it stale otherwise so the next resume reloads it.
+            private fun packagesChanged() {
+                if (isResumed) viewModel.getAppList() else viewModel.markAppListDirty()
+            }
+
+            override fun onPackageRemoved(packageName: String, user: android.os.UserHandle) = packagesChanged()
+            override fun onPackageAdded(packageName: String, user: android.os.UserHandle) = packagesChanged()
+            override fun onPackageChanged(packageName: String, user: android.os.UserHandle) = packagesChanged()
             override fun onPackagesAvailable(
                 packageNames: Array<out String>,
                 user: android.os.UserHandle,
                 replacing: Boolean,
-            ) = Unit
+            ) = packagesChanged()
 
             override fun onPackagesUnavailable(
                 packageNames: Array<out String>,
                 user: android.os.UserHandle,
                 replacing: Boolean,
-            ) = Unit
+            ) = packagesChanged()
 
             override fun onShortcutsChanged(
                 packageName: String,
@@ -166,7 +205,44 @@ class MainActivity : AppCompatActivity() {
         launcherApps.registerCallback(launcherAppsCallback!!)
     }
 
+    /** Asks once a day (and on first open) to become the default home app until it is one. */
+    private fun requestDefaultLauncherIfNeeded() {
+        if (isOlauncherDefault(this)) return
+        if (System.currentTimeMillis() - prefs.defaultLauncherAskedAt < 24 * 60 * 60 * 1000L) return
+        prefs.defaultLauncherAskedAt = System.currentTimeMillis()
+        viewModel.resetLauncherLiveData.call()
+    }
+
+    private fun checkForUpdate() = updatePrompt.checkAndShow()
+
+    /** Settings' "Check for updates" row. */
+    fun checkForUpdateNow() = updatePrompt.checkAndShow(force = true) { found ->
+        when (found) {
+            null -> showToast(getString(if (AppUpdater.enabled) R.string.update_unavailable else R.string.updates_disabled))
+            false -> showToast(getString(R.string.up_to_date))
+            true -> Unit
+        }
+    }
+
+    // A hardware keyboard, a TV remote's menu key or a letter typed on the home screen opens the
+    // app list, with the letter as the start of the search (#472, #567, #736).
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (navController.currentDestination?.id == R.id.mainFragment) {
+            if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_SEARCH) {
+                viewModel.openAppDrawer.value = ""
+                return true
+            }
+            val ch = event.unicodeChar
+            if (ch != 0 && Character.isLetterOrDigit(ch) && !event.isCtrlPressed && !event.isAltPressed) {
+                viewModel.openAppDrawer.value = String(Character.toChars(ch))
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onStop() {
+        updatePrompt.dismiss()
         isResumed = false
         backToHomeScreen()
         super.onStop()
@@ -183,6 +259,7 @@ class MainActivity : AppCompatActivity() {
         backToHomeScreen()
         // if (alreadyHome && isResumed && prefs.homeButtonShowRecents)
         //     viewModel.showRecentApps.call()
+        if (intent?.action == ACTION_OPEN_APP_DRAWER) viewModel.openAppDrawer.value = ""
         super.onNewIntent(intent)
     }
 
@@ -310,28 +387,9 @@ class MainActivity : AppCompatActivity() {
                     viewModel.showDialog.postValue(Constants.Dialog.WALLPAPER)
             }
 
-            Constants.UserState.REVIEW -> {
-                if (prefs.rateClicked)
-                    prefs.userState = Constants.UserState.SHARE
-                else if (isOlauncherDefault(this) && prefs.firstOpenTime.hasBeenHours(1))
-                    viewModel.showDialog.postValue(Constants.Dialog.REVIEW)
-            }
-
-            Constants.UserState.RATE -> {
-                if (prefs.rateClicked)
-                    prefs.userState = Constants.UserState.SHARE
-                else if (isOlauncherDefault(this)
-                    && prefs.firstOpenTime.isDaySince() >= 7
-                    && calendar.get(Calendar.HOUR_OF_DAY) >= 16
-                ) viewModel.showDialog.postValue(Constants.Dialog.RATE)
-            }
-
-            Constants.UserState.SHARE -> {
-                if (isOlauncherDefault(this) && prefs.firstOpenTime.hasBeenDays(14)
-                    && prefs.shareShownTime.isDaySince() >= 70
-                    && calendar.get(Calendar.HOUR_OF_DAY) >= 16
-                ) viewModel.showDialog.postValue(Constants.Dialog.SHARE)
-            }
+            // The review, rate, share and Pro prompts pointed at upstream's store listing; this
+            // build ships from GitHub and asks for nothing.
+            else -> Unit
         }
     }
 

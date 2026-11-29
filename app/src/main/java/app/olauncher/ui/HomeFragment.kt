@@ -174,6 +174,10 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     }
 
     private fun initObservers() {
+        viewModel.openAppDrawer.observe(viewLifecycleOwner) { query ->
+            if (findNavController().currentDestination?.id == R.id.mainFragment)
+                showAppList(Constants.FLAG_LAUNCH_APP, query = query.orEmpty())
+        }
         if (prefs.firstSettingsOpen) {
             binding.firstRunTips.visibility = View.VISIBLE
             binding.setDefaultLauncher.visibility = View.GONE
@@ -533,14 +537,15 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         )
     }
 
-    private fun showAppList(flag: Int, rename: Boolean = false, includeHiddenApps: Boolean = false) {
-        viewModel.getAppList(includeHiddenApps)
+    private fun showAppList(flag: Int, rename: Boolean = false, includeHiddenApps: Boolean = false, query: String = "") {
+        viewModel.refreshAppListIfStale(includeHiddenApps)
         try {
             findNavController().navigate(
                 R.id.action_mainFragment_to_appListFragment,
                 bundleOf(
                     Constants.Key.FLAG to flag,
-                    Constants.Key.RENAME to rename
+                    Constants.Key.RENAME to rename,
+                    Constants.Key.QUERY to query,
                 )
             )
         } catch (e: Exception) {
@@ -548,7 +553,8 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
                 R.id.appListFragment,
                 bundleOf(
                     Constants.Key.FLAG to flag,
-                    Constants.Key.RENAME to rename
+                    Constants.Key.RENAME to rename,
+                    Constants.Key.QUERY to query,
                 )
             )
             e.printStackTrace()

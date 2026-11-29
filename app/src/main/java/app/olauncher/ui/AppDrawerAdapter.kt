@@ -31,10 +31,12 @@ class AppDrawerAdapter(
     private val appClickListener: (AppModel) -> Unit,
     private val appInfoListener: (AppModel) -> Unit,
     private val appDeleteListener: (AppModel) -> Unit,
-    private val appHideListener: (AppModel, Int) -> Unit,
+    private val appHideListener: (AppModel) -> Unit,
     private val appRenameListener: (AppModel, String) -> Unit,
     private val privateSpaceToggleListener: () -> Unit = {},
     private val privateSpaceSettingsListener: () -> Unit = {},
+    private val renameStartedListener: (position: Int) -> Unit = {},
+    private val renameEndedListener: () -> Unit = {},
 ) : ListAdapter<AppModel, RecyclerView.ViewHolder>(DIFF_CALLBACK), Filterable {
 
     companion object {
@@ -66,11 +68,16 @@ class AppDrawerAdapter(
     private val appFilter = createAppFilter()
     private val myUserHandle = android.os.Process.myUserHandle()
 
-    var appsList: MutableList<AppModel> = mutableListOf()
-    var appFilteredList: MutableList<AppModel> = mutableListOf()
+    // Lists handed to submitList() are never mutated afterwards: ListAdapter diffs against the
+    // list it was given, so editing that list in place (as hiding an app used to do with
+    // removeAt + notifyItemRemoved) left the adapter's idea of the rows out of step with the rows
+    // on screen and drew some apps twice until they were scrolled away (#794).
+    private var appsList: List<AppModel> = emptyList()
+    private var appFilteredList: List<AppModel> = emptyList()
+    private var currentQuery: CharSequence? = null
 
     override fun getItemViewType(position: Int): Int {
-        return when (appFilteredList.getOrNull(position)) {
+        return when (currentList.getOrNull(position)) {
             is AppModel.PrivateSpaceHeader -> VIEW_TYPE_PRIVATE_HEADER
             else -> VIEW_TYPE_APP
         }
@@ -98,8 +105,7 @@ class AppDrawerAdapter(
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         try {
-            if (appFilteredList.isEmpty() || position == RecyclerView.NO_POSITION) return
-            val appModel = appFilteredList[holder.bindingAdapterPosition]
+            val appModel = currentList.getOrNull(position) ?: return
             when (holder) {
                 is PrivateSpaceHeaderViewHolder -> {
                     holder.bind(
@@ -118,7 +124,9 @@ class AppDrawerAdapter(
                     appDeleteListener,
                     appInfoListener,
                     appHideListener,
-                    appRenameListener
+                    appRenameListener,
+                    renameStartedListener,
+                    renameEndedListener,
                 )
             }
         } catch (e: Exception) {
@@ -134,10 +142,11 @@ class AppDrawerAdapter(
                 isBangSearch = charSearch?.startsWith("!") ?: false
                 autoLaunch = allowAutoLaunch && (charSearch?.startsWith(" ")?.not() ?: true)
 
-                val appFilteredList = (if (charSearch.isNullOrBlank()) appsList
-                else appsList.filter { app ->
+                val source = appsList
+                val appFilteredList = if (charSearch.isNullOrBlank()) source
+                else source.filter { app ->
                     app !is AppModel.PrivateSpaceHeader && appLabelMatches(app.appLabel, charSearch)
-                } as MutableList<AppModel>)
+                }
 
                 val filterResults = FilterResults()
                 filterResults.values = appFilteredList
@@ -147,7 +156,8 @@ class AppDrawerAdapter(
             @Suppress("UNCHECKED_CAST")
             override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
                 results?.values?.let {
-                    val items = it as MutableList<AppModel>
+                    val items = it as List<AppModel>
+                    currentQuery = constraint
                     appFilteredList = items
                     submitList(appFilteredList) {
                         autoLaunch(constraint?.toString())
@@ -163,6 +173,7 @@ class AppDrawerAdapter(
         autoLaunchedQuery = null
         try {
             if (itemCount == 1
+                && !currentQuery.isNullOrBlank()
                 && autoLaunch
                 && isBangSearch.not()
                 && flag == Constants.FLAG_LAUNCH_APP
@@ -179,22 +190,29 @@ class AppDrawerAdapter(
         }
     }
 
-    fun setAppList(appsList: MutableList<AppModel>) {
+    fun setAppList(appsList: List<AppModel>) {
         // Add empty app for bottom padding in recyclerview and assign to list
-        appsList.add(
-            AppModel.App(
-                appLabel = "",
-                key = null,
-                appPackage = "",
-                activityClassName = "",
-                isNew = false,
-                user = android.os.Process.myUserHandle()
-            )
+        val withPadding = appsList + AppModel.App(
+            appLabel = "",
+            key = null,
+            appPackage = "",
+            activityClassName = "",
+            isNew = false,
+            user = myUserHandle
         )
-        this.appsList = appsList
-        this.appFilteredList = appsList
-        submitList(appsList)
+        this.appsList = withPadding
+        this.appFilteredList = withPadding
+        submitList(withPadding)
     }
+
+    /** Drops one app from the list at once, before the reloaded list arrives. */
+    fun removeApp(appModel: AppModel) {
+        appsList = appsList.filterNot { it == appModel }
+        appFilteredList = appFilteredList.filterNot { it == appModel }
+        submitList(appFilteredList)
+    }
+
+    fun visibleAppCount(): Int = currentList.count { it !is AppModel.PrivateSpaceHeader && it.appPackage.isNotEmpty() }
 
     fun launchFirstInList() {
         val first = appFilteredList.firstOrNull { it !is AppModel.PrivateSpaceHeader && it.appPackage.isNotEmpty() }
@@ -227,8 +245,10 @@ class AppDrawerAdapter(
             clickListener: (AppModel) -> Unit,
             appDeleteListener: (AppModel) -> Unit,
             appInfoListener: (AppModel) -> Unit,
-            appHideListener: (AppModel, Int) -> Unit,
+            appHideListener: (AppModel) -> Unit,
             appRenameListener: (AppModel, String) -> Unit,
+            renameStartedListener: (Int) -> Unit,
+            renameEndedListener: () -> Unit,
         ) = with(binding) {
             appHideLayout.visibility = View.GONE
             renameLayout.visibility = View.GONE
@@ -280,8 +300,10 @@ class AppDrawerAdapter(
                     etAppRename.setSelectAllOnFocus(true)
                     renameLayout.visibility = View.VISIBLE
                     appHideLayout.visibility = View.GONE
-                    etAppRename.showKeyboard()
                     etAppRename.imeOptions = EditorInfo.IME_ACTION_DONE
+                    // Lift the row above the keyboard before it opens (#410)
+                    renameStartedListener(bindingAdapterPosition)
+                    etAppRename.showKeyboard()
                 }
             }
             etAppRename.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
@@ -308,15 +330,18 @@ class AppDrawerAdapter(
                 if (actionCode == EditorInfo.IME_ACTION_DONE) {
                     val renameLabel = etAppRename.text.toString().trim()
                     if (renameLabel.isNotBlank() && appModel.appPackage.isNotBlank()) {
+                        etAppRename.hideKeyboard()
                         appRenameListener(appModel, renameLabel)
                         renameLayout.visibility = View.GONE
+                        renameEndedListener()
                     }
-                    true
+                    return@setOnEditorActionListener true
                 }
                 false
             }
             tvSaveRename.setOnClickListener {
                 etAppRename.hideKeyboard()
+                renameEndedListener()
                 val renameLabel = etAppRename.text.toString().trim()
                 if (renameLabel.isNotBlank() && appModel.appPackage.isNotBlank()) {
                     appRenameListener(appModel, renameLabel)
@@ -336,10 +361,12 @@ class AppDrawerAdapter(
                 appTitle.visibility = View.VISIBLE
             }
             appRenameClose.setOnClickListener {
+                etAppRename.hideKeyboard()
                 renameLayout.visibility = View.GONE
                 appTitle.visibility = View.VISIBLE
+                renameEndedListener()
             }
-            appHide.setOnClickListener { appHideListener(appModel, bindingAdapterPosition) }
+            appHide.setOnClickListener { appHideListener(appModel) }
         }
 
         private fun getAppName(context: Context, appPackage: String, user: UserHandle): String {

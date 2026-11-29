@@ -80,6 +80,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.homeAppsNum.text = prefs.homeAppsNum.toString()
         populateProMessage()
         populateKeyboardText()
+        populatePrivateSpaceEntry()
         populateScreenTimeOnOff()
         populateLockSettings()
         // Home button for recents feature disabled
@@ -104,6 +105,11 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         when (view.id) {
             R.id.olauncherHiddenApps -> showHiddenApps()
             R.id.moreFeatures -> viewModel.showDialog.postValue(Constants.Dialog.PRO_MESSAGE)
+            R.id.checkUpdates -> (activity as? app.olauncher.MainActivity)?.checkForUpdateNow()
+            R.id.privateSpaceEntry -> {
+                prefs.hidePrivateSpace = !prefs.hidePrivateSpace
+                populatePrivateSpaceEntry()
+            }
             R.id.screenTimeOnOff -> viewModel.showDialog.postValue(Constants.Dialog.DIGITAL_WELLBEING)
             R.id.appInfo -> openAppInfo(requireContext(), Process.myUserHandle(), BuildConfig.APPLICATION_ID)
             R.id.setLauncher -> viewModel.resetLauncherLiveData.call()
@@ -176,6 +182,8 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         binding.aboutOlauncher.setOnClickListener(this)
         binding.moreFeatures.setOnClickListener(this)
         binding.autoShowKeyboard.setOnClickListener(this)
+        binding.checkUpdates.setOnClickListener(this)
+        binding.privateSpaceEntry.setOnClickListener(this)
         binding.toggleLock.setOnClickListener(this)
         // Home button for recents feature disabled
         // binding.homeButtonRecents.setOnClickListener(this)
@@ -598,6 +606,13 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         } else binding.screenTimeLayout.visibility = View.GONE
     }
 
+    private fun populatePrivateSpaceEntry() {
+        // Private Space exists from Android 15 on; the row means nothing before that
+        binding.privateSpaceRow.visibility =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) View.VISIBLE else View.GONE
+        binding.privateSpaceEntry.text = getString(if (prefs.hidePrivateSpace) R.string.off else R.string.on)
+    }
+
     private fun populateKeyboardText() {
         if (prefs.autoShowKeyboard) binding.autoShowKeyboard.text = getString(R.string.on)
         else binding.autoShowKeyboard.text = getString(R.string.off)
@@ -696,12 +711,8 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
             binding.rate.setCompoundDrawablesWithIntrinsicBounds(0, android.R.drawable.arrow_down_float, 0, 0)
     }
 
-    private fun populateProMessage() {
-        if (prefs.proMessageShown.not() && prefs.userState == Constants.UserState.SHARE) {
-            prefs.proMessageShown = true
-            viewModel.showDialog.postValue(Constants.Dialog.PRO_MESSAGE)
-        }
-    }
+    // Upstream's paid-app prompt is not shown in this build
+    private fun populateProMessage() = Unit
 
     override fun onDestroyView() {
         // Dismissing the text size dialog applies any pending scale via its dismiss listener

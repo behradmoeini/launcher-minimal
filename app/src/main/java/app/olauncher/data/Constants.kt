@@ -3,6 +3,7 @@ package app.olauncher.data
 object Constants {
 
     object Key {
+        const val QUERY = "query"
         const val FLAG = "flag"
         const val RENAME = "rename"
     }

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Olauncher</string>
+    <string name="app_name" translatable="false">Olauncher+</string>
     <string name="github" translatable="false">Github</string>
     <string name="lock_layout_description" translatable="false">lock layout description to be used a unique id to lock screen</string>
     <!-- Home button for recents feature disabled -->
@@ -180,4 +180,17 @@
     <string name="invalid_shortcut">Invalid shortcut</string>
     <string name="shortcut_not_found">Shortcut not found</string>
     <string name="unable_to_open_shortcut">Unable to open shortcut</string>
+    <string name="update_available">Update available</string>
+    <string name="update_message">A new version of the launcher is ready (build %1$s). It installs in place and keeps your settings.</string>
+    <string name="update_now">Update</string>
+    <string name="later">Later</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_failed">The download failed. Check the connection and try again.</string>
+    <string name="update_allow_install">Allow installing updates for this launcher, then tap Update again</string>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="up_to_date">You have the latest version</string>
+    <string name="update_unavailable">Could not reach GitHub</string>
+    <string name="updates_disabled">This build does not update itself</string>
+    <string name="private_space_entry">Private Space entry</string>
+    <string name="app_list">App list</string>
 </resources>

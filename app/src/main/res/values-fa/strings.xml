@@ -148,4 +148,17 @@
     <string name="invalid_shortcut">میان‌بر نامعتبر</string>
     <string name="shortcut_not_found">میان‌بر یافت نشد</string>
     <string name="unable_to_open_shortcut">باز کردن میان‌بر امکان‌پذیر نیست</string>
+    <string name="update_available">به‌روزرسانی آماده است</string>
+    <string name="update_message">نسخه‌ی تازه‌ی لانچر آماده است (بیلد %1$s). روی همین نسخه نصب می‌شود و تنظیمات شما می‌ماند.</string>
+    <string name="update_now">به‌روزرسانی</string>
+    <string name="later">بعداً</string>
+    <string name="update_downloading">در حال دانلود… %1$d%%</string>
+    <string name="update_failed">دانلود ناموفق بود. اتصال را بررسی کنید و دوباره امتحان کنید.</string>
+    <string name="update_allow_install">اجازه‌ی نصب به‌روزرسانی را به این لانچر بدهید، بعد دوباره «به‌روزرسانی» را بزنید</string>
+    <string name="check_for_updates">بررسی به‌روزرسانی</string>
+    <string name="up_to_date">آخرین نسخه را دارید</string>
+    <string name="update_unavailable">اتصال به گیت‌هاب ممکن نشد</string>
+    <string name="updates_disabled">این بیلد خودش به‌روز نمی‌شود</string>
+    <string name="private_space_entry">ورودی فضای خصوصی</string>
+    <string name="app_list">فهرست برنامه‌ها</string>
 </resources>

@@ -41,6 +41,10 @@ import java.util.concurrent.TimeUnit
 
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private companion object {
+        const val APP_LIST_MAX_AGE_MS = 15 * 60 * 1000L
+    }
+
     private val appContext by lazy { application.applicationContext }
     private val prefs = Prefs(appContext)
 
@@ -64,6 +68,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var isPrivateSpaceToggling = false
 
     val showDialog = SingleLiveEvent<String>()
+    /** Asks the home screen to open the app list, the value seeding its search. */
+    val openAppDrawer = SingleLiveEvent<String>()
     val checkForMessages = SingleLiveEvent<Unit?>()
     val resetLauncherLiveData = SingleLiveEvent<Unit?>()
     // Home button for recents feature disabled
@@ -398,9 +404,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // The app list is cached: reloading it walks every activity of every profile through
+    // LauncherApps, which is the heaviest thing the launcher does. It is reloaded when a package
+    // changes (MainActivity's LauncherApps callback), when the hidden-app filter changes, after
+    // 15 minutes (labels and "new" markers age), or when a caller forces it.
+    private var appListJob: Job? = null
+    private var appListLoadedAt = 0L
+    private var appListIncludesHidden: Boolean? = null
+    @Volatile
+    private var appListDirty = true
+
+    fun markAppListDirty() {
+        appListDirty = true
+    }
+
+    /** Reloads only when the cached list may be out of date. */
+    fun refreshAppListIfStale(includeHiddenApps: Boolean = false) {
+        val stale = appListDirty
+                || appListIncludesHidden != includeHiddenApps
+                || appList.value == null
+                || System.currentTimeMillis() - appListLoadedAt > APP_LIST_MAX_AGE_MS
+        if (stale) getAppList(includeHiddenApps) else getPrivateSpaceAppList()
+    }
+
+    /** Forces a reload. A reload already running is replaced, so bursts of events cost one. */
     fun getAppList(includeHiddenApps: Boolean = false) {
-        viewModelScope.launch {
+        appListDirty = false
+        appListJob?.cancel()
+        appListJob = viewModelScope.launch {
             val apps = getAppsList(appContext, prefs, includeRegularApps = true, includeHiddenApps)
+            appListLoadedAt = System.currentTimeMillis()
+            appListIncludesHidden = includeHiddenApps
             appList.value = apps
         }
         getPrivateSpaceAppList()

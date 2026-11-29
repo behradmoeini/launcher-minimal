@@ -14,7 +14,8 @@ android {
     }
 
     defaultConfig {
-        applicationId "app.olauncher"
+        // Its own id, so it installs beside the store version and updates only from this fork
+        applicationId "app.olauncher.plus"
         minSdkVersion 24
         targetSdkVersion 36
         versionCode 117
@@ -22,12 +23,32 @@ android {
 
         resourceConfigurations += ["en", "ar", "cs", "da", "de", "el", "es-rES", "es-rUS", "fa", "fi", "fr", "iw", "hi", "hr", "hu", "in", "it", "ja", "ko", "nb", "nl", "pl", "pt-rBR", "ro", "ru-rRU", "sv", "th", "tr", "uk", "vi", "zh", "zh-rTW"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+
+        // Set by CI on main builds only: the app compares it with the commit of the "latest"
+        // GitHub release and asks to update when they differ. Empty disables updates.
+        buildConfigField "String", "UPDATE_COMMIT", "\"${System.getenv("UPDATE_COMMIT") ?: ""}\""
+        buildConfigField "String", "UPDATE_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\""
+    }
+
+    signingConfigs {
+        // CI signs with the key from the repository secrets, so every build can replace the last
+        release {
+            def ks = System.getenv("APK_KEYSTORE_FILE")
+            if (ks != null && new File(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv("APK_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("APK_KEY_ALIAS")
+                keyPassword System.getenv("APK_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             debuggable false
             minifyEnabled true
+            shrinkResources true
+            if (System.getenv("APK_KEYSTORE_FILE") != null) signingConfig signingConfigs.release
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {

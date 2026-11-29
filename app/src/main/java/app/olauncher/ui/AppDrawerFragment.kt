@@ -46,6 +46,7 @@ class AppDrawerFragment : BaseFragment() {
 
     private var flag = Constants.FLAG_LAUNCH_APP
     private var canRename = false
+    private var initialQuery = ""
     private var currentAppList: List<AppModel>? = null
     private var currentPrivateSpaceApps: List<AppModel>? = null
     private var currentPrivateSpaceLocked: Boolean = true
@@ -70,6 +71,7 @@ class AppDrawerFragment : BaseFragment() {
         arguments?.let {
             flag = it.getInt(Constants.Key.FLAG, Constants.FLAG_LAUNCH_APP)
             canRename = it.getBoolean(Constants.Key.RENAME, false)
+            initialQuery = it.getString(Constants.Key.QUERY, "").orEmpty()
         }
 
         initViews()
@@ -97,7 +99,7 @@ class AppDrawerFragment : BaseFragment() {
             override fun onQueryTextSubmit(query: String?): Boolean {
                 if (query?.startsWith("!") == true)
                     requireContext().openUrl(Constants.URL_DUCK_SEARCH + query.replace(" ", "%20"))
-                else if (adapter.itemCount == 0)
+                else if (adapter.visibleAppCount() == 0)
                     requireContext().openSearch(query?.trim())
                 else
                     adapter.launchFirstInList()
@@ -151,6 +153,8 @@ class AppDrawerFragment : BaseFragment() {
             flag,
             prefs.appLabelAlignment,
             appClickListener = { appModel ->
+                // The query must not survive into the next time the drawer opens (#654)
+                resetSearch()
                 viewModel.selectedApp(appModel, flag)
                 if (flag == Constants.FLAG_LAUNCH_APP || flag == Constants.FLAG_HIDDEN_APPS)
                     findNavController().popBackStack(R.id.mainFragment, false)
@@ -190,14 +194,12 @@ class AppDrawerFragment : BaseFragment() {
                 }
                 viewModel.getAppList()
             },
-            appHideListener = { appModel, position ->
+            appHideListener = { appModel ->
                 if (appModel is AppModel.PinnedShortcut) {
                     requireContext().showToast("Hiding pinned shortcuts is not supported")
                     return@AppDrawerAdapter
                 }
-                adapter.appFilteredList.removeAt(position)
-                adapter.notifyItemRemoved(position)
-                adapter.appsList.remove(appModel)
+                adapter.removeApp(appModel)
 
                 val newSet = mutableSetOf<String>()
                 newSet.addAll(prefs.hiddenApps)
@@ -233,7 +235,9 @@ class AppDrawerFragment : BaseFragment() {
             privateSpaceSettingsListener = {
                 viewModel.openPrivateSpaceSettings()
                 findNavController().popBackStack(R.id.mainFragment, false)
-            }
+            },
+            renameStartedListener = { position -> liftRowAboveKeyboard(position) },
+            renameEndedListener = { dropKeyboardLift() },
         )
 
         linearLayoutManager = object : LinearLayoutManager(requireContext()) {
@@ -296,7 +300,7 @@ class AppDrawerFragment : BaseFragment() {
         val apps = currentAppList ?: return
         val combined = apps.toMutableList()
 
-        if (flag == Constants.FLAG_LAUNCH_APP && currentPrivateSpaceAvailable) {
+        if (flag == Constants.FLAG_LAUNCH_APP && currentPrivateSpaceAvailable && !prefs.hidePrivateSpace) {
             combined.add(AppModel.PrivateSpaceHeader(isLocked = currentPrivateSpaceLocked))
             if (!currentPrivateSpaceLocked) {
                 currentPrivateSpaceApps?.let { combined.addAll(it) }
@@ -370,12 +374,43 @@ class AppDrawerFragment : BaseFragment() {
     override fun onStart() {
         super.onStart()
         cachedIsCjkKeyboard = null
+        // A restored SearchView can bring back the query of an earlier visit (#654). A query
+        // typed on the home screen's keyboard is used once.
+        resetSearch()
+        if (initialQuery.isNotEmpty()) {
+            binding.search.setQuery(initialQuery, false)
+            initialQuery = ""
+            arguments?.remove(Constants.Key.QUERY)
+        }
         binding.search.showKeyboard(prefs.autoShowKeyboard)
     }
 
     override fun onStop() {
         binding.search.hideKeyboard()
+        resetSearch()
         super.onStop()
+    }
+
+    private fun resetSearch() {
+        val b = _binding ?: return
+        if (b.search.query.isNotEmpty()) b.search.setQuery("", false)
+        b.search.clearFocus()
+    }
+
+    // The rename box opens inside its row, so a row near the end of the list sat under the
+    // keyboard (#410). The list gets room below its last row and the row is scrolled to the top
+    // of the list, which sits above the keyboard on every screen size.
+    private fun liftRowAboveKeyboard(position: Int) {
+        if (position == RecyclerView.NO_POSITION) return
+        val rv = _binding?.recyclerView ?: return
+        rv.clipToPadding = false
+        rv.setPadding(rv.paddingLeft, rv.paddingTop, rv.paddingRight, rv.height)
+        rv.post { linearLayoutManager.scrollToPositionWithOffset(position, 0) }
+    }
+
+    private fun dropKeyboardLift() {
+        val rv = _binding?.recyclerView ?: return
+        rv.setPadding(rv.paddingLeft, rv.paddingTop, rv.paddingRight, 0)
     }
 
     override fun onDestroyView() {
