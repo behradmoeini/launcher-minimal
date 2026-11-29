@@ -18,8 +18,9 @@ android {
         applicationId "app.olauncher.plus"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 117
-        versionName "v6.11.5"
+        // Published builds count up with the source history, so each one installs over the last
+        versionCode((System.getenv("VERSION_CODE") ?: "117").toInteger())
+        versionName "v6.11.5-plus"
 
         resourceConfigurations += ["en", "ar", "cs", "da", "de", "el", "es-rES", "es-rUS", "fa", "fi", "fr", "iw", "hi", "hr", "hu", "in", "it", "ja", "ko", "nb", "nl", "pl", "pt-rBR", "ro", "ru-rRU", "sv", "th", "tr", "uk", "vi", "zh", "zh-rTW"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

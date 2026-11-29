@@ -15,7 +15,7 @@ REPO=${GITHUB_REPOSITORY:-$(git remote get-url origin | sed -E 's#.*github.com[:
 SHA=$(git rev-parse HEAD)
 git push origin HEAD:main
 
-UPDATE_COMMIT=$SHA GITHUB_REPOSITORY=$REPO ./gradlew --no-daemon -q assembleRelease
+VERSION_CODE=$((1000 + $(git rev-list --count HEAD))) UPDATE_COMMIT=$SHA GITHUB_REPOSITORY=$REPO ./gradlew --no-daemon -q assembleRelease
 APK=app/build/outputs/apk/release/app-release.apk
 [ -f "$APK" ] || { echo "No signed APK was built" >&2; exit 1; }
 
