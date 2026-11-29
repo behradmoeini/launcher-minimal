@@ -20,12 +20,13 @@ import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
 import app.olauncher.databinding.AdapterAppDrawerBinding
 import app.olauncher.databinding.AdapterPrivateSpaceHeaderBinding
-import app.olauncher.helper.appLabelMatches
+import app.olauncher.helper.appLabelScore
 import app.olauncher.helper.hideKeyboard
 import app.olauncher.helper.isSystemApp
 import app.olauncher.helper.showKeyboard
 
 class AppDrawerAdapter(
+    private val extras: app.olauncher.data.Extras,
     private var flag: Int,
     private val appLabelGravity: Int,
     private val appClickListener: (AppModel) -> Unit,
@@ -36,10 +37,14 @@ class AppDrawerAdapter(
     private val privateSpaceToggleListener: () -> Unit = {},
     private val privateSpaceSettingsListener: () -> Unit = {},
     private val renameStartedListener: (position: Int) -> Unit = {},
+    private val pauseListener: (AppModel) -> Unit = {},
+    private val groupListener: (AppModel) -> Unit = {},
     private val renameEndedListener: () -> Unit = {},
 ) : ListAdapter<AppModel, RecyclerView.ViewHolder>(DIFF_CALLBACK), Filterable {
 
     companion object {
+        fun groupKey(app: AppModel) = app.appPackage + "|" + app.user.toString()
+
         const val VIEW_TYPE_APP = 0
         const val VIEW_TYPE_PRIVATE_HEADER = 1
 
@@ -127,6 +132,9 @@ class AppDrawerAdapter(
                     appRenameListener,
                     renameStartedListener,
                     renameEndedListener,
+                    pauseListener,
+                    groupListener,
+                    extras,
                 )
             }
         } catch (e: Exception) {
@@ -143,9 +151,26 @@ class AppDrawerAdapter(
                 autoLaunch = allowAutoLaunch && (charSearch?.startsWith(" ")?.not() ?: true)
 
                 val source = appsList
-                val appFilteredList = if (charSearch.isNullOrBlank()) source
-                else source.filter { app ->
-                    app !is AppModel.PrivateSpaceHeader && appLabelMatches(app.appLabel, charSearch)
+                val query = charSearch?.toString()?.trim().orEmpty()
+                val appFilteredList = when {
+                    query.isEmpty() -> source
+                    // "#work" lists the apps in that group
+                    query.startsWith("#") -> {
+                        val group = query.removePrefix("#").trim().lowercase()
+                        source.filter { app ->
+                            app !is AppModel.PrivateSpaceHeader && app.appPackage.isNotEmpty() &&
+                                    (group.isEmpty() || extras.groupOf(groupKey(app))?.startsWith(group) == true)
+                        }
+                    }
+                    else -> source.asSequence()
+                        .filter { it !is AppModel.PrivateSpaceHeader && it.appPackage.isNotEmpty() }
+                        .map { it to appLabelScore(it.appLabel, query) }
+                        .filter { it.second > 0 }
+                        // Best match first; among equal matches the app opened most often
+                        .sortedWith(compareByDescending<Pair<AppModel, Int>> { it.second }
+                            .thenByDescending { if (extras.sortByUsage) extras.launchCount(it.first.appPackage) else 0 })
+                        .map { it.first }
+                        .toList()
                 }
 
                 val filterResults = FilterResults()
@@ -249,6 +274,9 @@ class AppDrawerAdapter(
             appRenameListener: (AppModel, String) -> Unit,
             renameStartedListener: (Int) -> Unit,
             renameEndedListener: () -> Unit,
+            pauseListener: (AppModel) -> Unit,
+            groupListener: (AppModel) -> Unit,
+            extras: app.olauncher.data.Extras,
         ) = with(binding) {
             appHideLayout.visibility = View.GONE
             renameLayout.visibility = View.GONE
@@ -288,6 +316,12 @@ class AppDrawerAdapter(
                     appHideLayout.visibility = View.VISIBLE
                     // Only allow renaming non hidden apps
                     appRename.isVisible = flag != Constants.FLAG_HIDDEN_APPS
+                    appPause.text = root.context.getString(
+                        if (extras.isMindful(appModel.appPackage)) R.string.paused else R.string.pause
+                    )
+                    appPause.alpha = if (appModel is AppModel.PinnedShortcut) 0.5f else 1f
+                    appGroup.text = extras.groupOf(groupKey(appModel))?.let { "#$it" }
+                        ?: root.context.getString(R.string.group)
                 }
                 true
             }
@@ -355,6 +389,16 @@ class AppDrawerAdapter(
                 }
             }
             appInfo.setOnClickListener { appInfoListener(appModel) }
+            appPause.setOnClickListener {
+                pauseListener(appModel)
+                appHideLayout.visibility = View.GONE
+                appTitle.visibility = View.VISIBLE
+            }
+            appGroup.setOnClickListener {
+                groupListener(appModel)
+                appHideLayout.visibility = View.GONE
+                appTitle.visibility = View.VISIBLE
+            }
             appDelete.setOnClickListener { appDeleteListener(appModel) }
             appMenuClose.setOnClickListener {
                 appHideLayout.visibility = View.GONE

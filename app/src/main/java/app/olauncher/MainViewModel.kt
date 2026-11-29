@@ -70,6 +70,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val showDialog = SingleLiveEvent<String>()
     /** Asks the home screen to open the app list, the value seeding its search. */
     val openAppDrawer = SingleLiveEvent<String>()
+
+    /** An app marked for a mindful pause asks first; MainActivity shows the pause. */
+    class PauseRequest(val label: String, val seconds: Int, val proceed: () -> Unit)
+    val pauseRequest = SingleLiveEvent<PauseRequest>()
+    private val extras by lazy { app.olauncher.data.Extras(appContext) }
     val checkForMessages = SingleLiveEvent<Unit?>()
     val resetLauncherLiveData = SingleLiveEvent<Unit?>()
     // Home button for recents feature disabled
@@ -370,9 +375,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         updateSwipeApps.postValue(Unit)
     }
 
-    private fun launchApp(packageName: String, activityClassName: String?, userHandle: UserHandle) {
+    private fun launchApp(
+        packageName: String,
+        activityClassName: String?,
+        userHandle: UserHandle,
+        paused: Boolean = false,
+    ) {
         val launcher = appContext.getSystemService(Context.LAUNCHER_APPS_SERVICE) as LauncherApps
         val activityInfo = launcher.getActivityList(packageName, userHandle)
+
+        if (!paused && extras.isMindful(packageName)) {
+            val label = activityInfo.firstOrNull()?.label?.toString() ?: packageName
+            pauseRequest.value = PauseRequest(label, extras.mindfulSeconds) {
+                launchApp(packageName, activityClassName, userHandle, paused = true)
+            }
+            return
+        }
+        extras.countLaunch(packageName)
 
         val isActivityValid = activityClassName.isNullOrBlank().not()
                 && activityInfo.any { it.componentName.className == activityClassName }

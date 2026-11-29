@@ -55,3 +55,20 @@ The key is never in the repository: it lives only with the owner (and in the ses
 publishes a build). Without it nobody can build an APK Android accepts as an update to this one. The
 updater only downloads from this repository's own `apk` branch, and
 deletes any download not signed with the installed copy's key before the installer sees it.
+
+## Olauncher+ features (Settings → Olauncher+)
+State lives in `data/Extras.kt` (its own preference files, so launch counts never touch the main
+one); the settings card is built in `ui/PlusSettings.kt`.
+- **Persian date** beside the Gregorian one or instead of it (`helper/PersianDate.kt`, tested).
+- **Next calendar event** under the date, from `CalendarContract.Instances` (asks READ_CALENDAR).
+- **Now playing** line: tap plays/pauses, long press opens the player. Needs notification access
+  for `listener/MediaListener`, which reads no notifications.
+- **Smarter search** (`helper/AppSearchMatcher.kt`, tested): prefix > word prefix > substring >
+  initials > one or two typos > typed in the other keyboard layout (Persian ↔ QWERTY); ties go
+  to the most-launched app.
+- **Mindful pause**: long press an app → Pause. Opening it shows a countdown before Open works.
+  Checked in `MainViewModel.launchApp`, which every app launch passes through.
+- **Groups**: long press → Group. Groups show on the home screen; `#name` in search lists one.
+- **Focus mode**: during the chosen hours the app list shows only group `#focus`.
+- **Text brightness** and **font** (default / serif / mono).
+- **Back up / restore settings** as one JSON file (`helper/SettingsBackup.kt`).

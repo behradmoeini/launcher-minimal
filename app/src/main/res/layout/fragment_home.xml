@@ -54,6 +54,32 @@
             android:paddingHorizontal="3dp"
             android:textSize="@dimen/date_size"
             tools:text="Thu, 30 Dec" />
+
+        <TextView
+            android:id="@+id/tvNextEvent"
+            style="@style/TextSmall"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingHorizontal="3dp"
+            android:visibility="gone"
+            tools:text="14:00  Meeting"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/tvNowPlaying"
+            style="@style/TextSmall"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingHorizontal="3dp"
+            android:visibility="gone"
+            tools:text="♪ Song — Artist"
+            tools:visibility="visible" />
     </LinearLayout>
 
     <!-- Screen time-->
@@ -177,6 +203,16 @@
             android:paddingVertical="@dimen/home_app_padding_vertical"
             android:tag="@string/tag_8"
             android:visibility="gone"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/homeGroups"
+            style="@style/TextSmall"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:visibility="gone"
+            tools:text="#work   #social"
             tools:visibility="visible" />
 
     </LinearLayout>

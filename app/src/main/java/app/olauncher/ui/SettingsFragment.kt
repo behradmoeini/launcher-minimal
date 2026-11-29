@@ -50,6 +50,8 @@ import app.olauncher.listener.DeviceAdmin
 
 class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListener {
 
+    private val plusSettings = PlusSettings(this) { viewModel.refreshHome(false) }
+
     private lateinit var prefs: Prefs
     private lateinit var viewModel: MainViewModel
     private lateinit var deviceManager: DevicePolicyManager
@@ -81,6 +83,7 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         populateProMessage()
         populateKeyboardText()
         populatePrivateSpaceEntry()
+        plusSettings.attach(binding.plusSection)
         populateScreenTimeOnOff()
         populateLockSettings()
         // Home button for recents feature disabled
@@ -713,6 +716,12 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
 
     // Upstream's paid-app prompt is not shown in this build
     private fun populateProMessage() = Unit
+
+    override fun onResume() {
+        super.onResume()
+        // Back from the calendar or notification-access screens
+        plusSettings.refresh()
+    }
 
     override fun onDestroyView() {
         // Dismissing the text size dialog applies any pending scale via its dismiss listener

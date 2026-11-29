@@ -39,6 +39,7 @@ import app.olauncher.helper.uninstall
 class AppDrawerFragment : BaseFragment() {
 
     private lateinit var prefs: Prefs
+    private lateinit var extras: app.olauncher.data.Extras
     private lateinit var adapter: AppDrawerAdapter
     private lateinit var linearLayoutManager: LinearLayoutManager
     private var searchTextView: TextView? = null
@@ -68,6 +69,7 @@ class AppDrawerFragment : BaseFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         prefs = Prefs(requireContext())
+        extras = app.olauncher.data.Extras(requireContext())
         arguments?.let {
             flag = it.getInt(Constants.Key.FLAG, Constants.FLAG_LAUNCH_APP)
             canRename = it.getBoolean(Constants.Key.RENAME, false)
@@ -81,11 +83,14 @@ class AppDrawerFragment : BaseFragment() {
         initClickListeners()
     }
 
+    private var defaultQueryHint: CharSequence? = null
+
     private fun initViews() {
         if (flag == Constants.FLAG_HIDDEN_APPS)
             binding.search.queryHint = getString(R.string.hidden_apps)
         else if (flag in Constants.FLAG_SET_HOME_APP_1..Constants.FLAG_SET_CALENDAR_APP)
             binding.search.queryHint = "Please select an app"
+        defaultQueryHint = binding.search.queryHint
         try {
             searchTextView = binding.search.findViewById(R.id.search_src_text)
             searchTextView?.gravity = prefs.appLabelAlignment
@@ -150,6 +155,7 @@ class AppDrawerFragment : BaseFragment() {
 
     private fun initAdapter() {
         adapter = AppDrawerAdapter(
+            extras,
             flag,
             prefs.appLabelAlignment,
             appClickListener = { appModel ->
@@ -238,6 +244,17 @@ class AppDrawerFragment : BaseFragment() {
             },
             renameStartedListener = { position -> liftRowAboveKeyboard(position) },
             renameEndedListener = { dropKeyboardLift() },
+            pauseListener = { appModel ->
+                if (appModel is AppModel.PinnedShortcut) {
+                    requireContext().showToast(getString(R.string.pause_apps_only))
+                } else {
+                    val on = extras.toggleMindful(appModel.appPackage)
+                    requireContext().showToast(
+                        getString(if (on) R.string.pause_on else R.string.pause_off, appModel.appLabel)
+                    )
+                }
+            },
+            groupListener = { appModel -> askGroup(appModel) },
         )
 
         linearLayoutManager = object : LinearLayoutManager(requireContext()) {
@@ -298,9 +315,14 @@ class AppDrawerFragment : BaseFragment() {
 
     private fun updateCombinedAppList() {
         val apps = currentAppList ?: return
-        val combined = apps.toMutableList()
+        // Focus hours list only the apps in the "focus" group (when there is one)
+        val focusing = flag == Constants.FLAG_LAUNCH_APP && extras.isFocusTime() && extras.hasGroup(app.olauncher.data.Extras.FOCUS_GROUP)
+        val combined = (if (focusing) apps.filter {
+            extras.groupOf(AppDrawerAdapter.groupKey(it)) == app.olauncher.data.Extras.FOCUS_GROUP
+        } else apps).toMutableList()
+        _binding?.search?.queryHint = if (focusing) getString(R.string.focus_mode_on) else defaultQueryHint
 
-        if (flag == Constants.FLAG_LAUNCH_APP && currentPrivateSpaceAvailable && !prefs.hidePrivateSpace) {
+        if (flag == Constants.FLAG_LAUNCH_APP && currentPrivateSpaceAvailable && !prefs.hidePrivateSpace && !focusing) {
             combined.add(AppModel.PrivateSpaceHeader(isLocked = currentPrivateSpaceLocked))
             if (!currentPrivateSpaceLocked) {
                 currentPrivateSpaceApps?.let { combined.addAll(it) }
@@ -389,6 +411,53 @@ class AppDrawerFragment : BaseFragment() {
         binding.search.hideKeyboard()
         resetSearch()
         super.onStop()
+    }
+
+    // One group per app, typed freely; the existing groups are offered as one-tap choices
+    private fun askGroup(appModel: AppModel) {
+        val ctx = requireContext()
+        val key = AppDrawerAdapter.groupKey(appModel)
+        val input = android.widget.EditText(ctx).apply {
+            setText(extras.groupOf(key).orEmpty())
+            hint = getString(R.string.group_hint)
+            setSingleLine()
+            selectAll()
+        }
+        val existing = extras.allGroups()
+        val box = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+            if (existing.isNotEmpty()) addView(TextView(ctx).apply {
+                text = existing.joinToString("   ") { "#$it" }
+                alpha = 0.7f
+                setPadding(0, pad / 2, 0, 0)
+                setOnClickListener {
+                    // Cycle through the existing names on each tap
+                    val i = existing.indexOf(input.text.toString().trim().lowercase())
+                    input.setText(existing[(i + 1) % existing.size])
+                    input.setSelection(input.text.length)
+                }
+            })
+        }
+        androidx.appcompat.app.AlertDialog.Builder(ctx)
+            .setTitle(appModel.appLabel)
+            .setMessage(R.string.group_message)
+            .setView(box)
+            .setPositiveButton(R.string.okay) { _, _ ->
+                extras.setGroup(key, input.text.toString())
+                viewModel.refreshHome(false)
+                adapter.filter.filter(binding.search.query)
+            }
+            .setNeutralButton(R.string.remove) { _, _ ->
+                extras.setGroup(key, null)
+                viewModel.refreshHome(false)
+                adapter.filter.filter(binding.search.query)
+            }
+            .show()
+        input.requestFocus()
+        input.showKeyboard()
     }
 
     private fun resetSearch() {

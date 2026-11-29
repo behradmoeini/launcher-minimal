@@ -23,7 +23,9 @@ import androidx.core.view.isVisible
 import androidx.core.view.setPadding
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import kotlinx.coroutines.launch
 import app.olauncher.MainViewModel
 import app.olauncher.R
 import app.olauncher.data.AppModel
@@ -51,6 +53,8 @@ import java.util.Locale
 class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListener {
 
     private lateinit var prefs: Prefs
+    private lateinit var extras: app.olauncher.data.Extras
+    private var nowPlaying: app.olauncher.helper.NowPlaying? = null
     private lateinit var viewModel: MainViewModel
     private lateinit var deviceManager: DevicePolicyManager
 
@@ -65,6 +69,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         prefs = Prefs(requireContext())
+        extras = app.olauncher.data.Extras(requireContext())
         viewModel = activity?.run {
             ViewModelProvider(this)[MainViewModel::class.java]
         } ?: throw Exception("Invalid Activity")
@@ -75,6 +80,68 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         setHomeAlignment(prefs.homeAlignment)
         initSwipeTouchListener()
         initClickListeners()
+    }
+
+    // The lines this fork adds under the date, the groups row and the text dimming
+    private fun populateExtras() {
+        val alpha = extras.textOpacity.coerceIn(20, 100) / 100f
+        binding.dateTimeLayout.alpha = alpha
+        binding.homeAppsLayout.alpha = alpha
+
+        if (extras.showNextEvent) {
+            val ctx = requireContext().applicationContext
+            viewLifecycleOwner.lifecycleScope.launch {
+                val line = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    app.olauncher.helper.NextEvent.line(ctx)
+                }
+                val b = _binding ?: return@launch
+                b.tvNextEvent.text = line
+                b.tvNextEvent.isVisible = line != null
+                refreshDateTimeVisibility()
+            }
+        } else binding.tvNextEvent.isVisible = false
+
+        val groups = if (extras.showGroupsOnHome) extras.allGroups() else emptyList()
+        binding.homeGroups.isVisible = groups.isNotEmpty()
+        if (groups.isNotEmpty()) {
+            val text = android.text.SpannableStringBuilder()
+            groups.forEachIndexed { i, g ->
+                if (i > 0) text.append("     ")
+                val start = text.length
+                text.append("#$g")
+                text.setSpan(object : android.text.style.ClickableSpan() {
+                    override fun onClick(widget: View) { viewModel.openAppDrawer.value = "#$g" }
+                    override fun updateDrawState(ds: android.text.TextPaint) { ds.isUnderlineText = false }
+                }, start, text.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            binding.homeGroups.text = text
+            binding.homeGroups.highlightColor = android.graphics.Color.TRANSPARENT
+        }
+        refreshDateTimeVisibility()
+    }
+
+    private fun refreshDateTimeVisibility() {
+        val b = _binding ?: return
+        b.dateTimeLayout.isVisible = prefs.dateTimeVisibility != Constants.DateTime.OFF ||
+                b.tvNextEvent.isVisible || b.tvNowPlaying.isVisible
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (extras.showNowPlaying) {
+            nowPlaying = app.olauncher.helper.NowPlaying(requireContext().applicationContext) { line ->
+                val b = _binding ?: return@NowPlaying
+                b.tvNowPlaying.text = line
+                b.tvNowPlaying.isVisible = line != null
+                refreshDateTimeVisibility()
+            }.also { it.start() }
+        } else binding.tvNowPlaying.isVisible = false
+    }
+
+    override fun onStop() {
+        nowPlaying?.stop()
+        nowPlaying = null
+        super.onStop()
     }
 
     override fun onResume() {
@@ -238,6 +305,10 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         binding.setDefaultLauncher.setOnLongClickListener(this)
         binding.tvScreenTime.setOnClickListener(this)
         binding.tvScreenTime.setOnLongClickListener(this)
+        binding.tvNextEvent.setOnClickListener { openCalendarApp() }
+        binding.tvNowPlaying.setOnClickListener { nowPlaying?.togglePlayPause() }
+        binding.tvNowPlaying.setOnLongClickListener { nowPlaying?.openPlayer(); true }
+        binding.homeGroups.movementMethod = android.text.method.LinkMovementMethod.getInstance()
 
         // These fire only on d-pad/keyboard events; touch is consumed by ViewSwipeTouchListener
         binding.homeApp1.setOnClickListener(this)
@@ -281,6 +352,12 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         val dateFormat = SimpleDateFormat("EEE, d MMM", Locale.getDefault())
         var dateText = dateFormat.format(Date())
 
+        dateText = when (extras.persianDate) {
+            app.olauncher.data.Extras.PERSIAN_BESIDE -> "$dateText  ·  ${app.olauncher.helper.PersianDate.format(withWeekday = false)}"
+            app.olauncher.data.Extras.PERSIAN_ONLY -> app.olauncher.helper.PersianDate.format()
+            else -> dateText
+        }
+
         if (!prefs.showStatusBar) {
             val battery = (requireContext().getSystemService(Context.BATTERY_SERVICE) as BatteryManager)
                 .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -320,6 +397,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     private fun populateHomeScreen(appCountUpdated: Boolean) {
         if (appCountUpdated) hideHomeApps()
         populateDateTime()
+        populateExtras()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             populateScreenTime()

@@ -43,6 +43,7 @@ import app.olauncher.helper.setPlainWallpaper
 import app.olauncher.helper.shareApp
 import app.olauncher.helper.showLauncherSelector
 import app.olauncher.helper.showMessageDialog
+import app.olauncher.helper.showMindfulPause
 import app.olauncher.helper.showToast
 import app.olauncher.update.AppUpdater
 import app.olauncher.update.UpdatePrompt
@@ -87,7 +88,11 @@ class MainActivity : AppCompatActivity() {
         if (isEinkDisplay()) prefs.appTheme = AppCompatDelegate.MODE_NIGHT_NO
         AppCompatDelegate.setDefaultNightMode(prefs.appTheme)
         super.onCreate(savedInstanceState)
-        if (prefs.boldFont) theme.applyStyle(R.style.BoldFontOverlay, true)
+        when (app.olauncher.data.Extras(this).font) {
+            app.olauncher.data.Extras.FONT_SERIF -> theme.applyStyle(R.style.SerifFontOverlay, true)
+            app.olauncher.data.Extras.FONT_MONO -> theme.applyStyle(R.style.MonoFontOverlay, true)
+            else -> if (prefs.boldFont) theme.applyStyle(R.style.BoldFontOverlay, true)
+        }
         if (isEinkDisplay() || isSystemAnimationsDisabled()) theme.applyStyle(R.style.NoAnimationOverlay, true)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -282,6 +287,11 @@ class MainActivity : AppCompatActivity() {
                 resetLauncherViaFakeActivity()
             else
                 showLauncherSelector(Constants.REQUEST_CODE_LAUNCHER_SELECTOR)
+        }
+        viewModel.pauseRequest.observe(this) { request ->
+            request ?: return@observe
+            messageDialog?.dismiss()
+            messageDialog = showMindfulPause(lifecycleScope, request)
         }
         viewModel.checkForMessages.observe(this) {
             checkForMessages()
