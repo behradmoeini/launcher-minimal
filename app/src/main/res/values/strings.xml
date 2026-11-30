@@ -234,4 +234,14 @@
     <string name="backup_failed">Could not save the file</string>
     <string name="restore_done">Settings restored</string>
     <string name="restore_failed">That file is not an Olauncher+ backup</string>
+    <string name="persian_beside_fa">Beside · فارسی</string>
+    <string name="persian_beside_en">Beside · English letters</string>
+    <string name="persian_only_fa">Only · فارسی</string>
+    <string name="persian_only_en">Only · English letters</string>
+    <string name="section_home">Home screen</string>
+    <string name="section_apps">Apps and search</string>
+    <string name="section_look">Look</string>
+    <string name="section_backup">Backup</string>
+    <string name="more">More</string>
+    <string name="back">Back</string>
 </resources>

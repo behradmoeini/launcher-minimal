@@ -59,7 +59,9 @@ deletes any download not signed with the installed copy's key before the install
 ## Olauncher+ features (Settings → Olauncher+)
 State lives in `data/Extras.kt` (its own preference files, so launch counts never touch the main
 one); the settings card is built in `ui/PlusSettings.kt`.
-- **Persian date** beside the Gregorian one or instead of it (`helper/PersianDate.kt`, tested).
+- **Persian date** beside the Gregorian one or instead of it, in Persian script or English
+  letters (`helper/PersianDate.kt`, tested). Each script runs inside a Unicode directional
+  isolate (U+2068…U+2069), so a Persian run inside an English line never reorders around it.
 - **Next calendar event** under the date, from `CalendarContract.Instances` (asks READ_CALENDAR).
 - **Now playing** line: tap plays/pauses, long press opens the player. Needs notification access
   for `listener/MediaListener`, which reads no notifications.
@@ -74,3 +76,11 @@ one); the settings card is built in `ui/PlusSettings.kt`.
 - Daily wallpaper is removed: its settings row is hidden, a job a previous version scheduled is
   cancelled on start (the wallpaper already set stays), and its suggestion dialog is skipped.
 - **Back up / restore settings** as one JSON file (`helper/SettingsBackup.kt`).
+
+## Trimmed menus
+- The Olauncher+ settings card is four folded sections (Home screen, Apps and search, Look,
+  Backup); one opens at a time.
+- The app list's long-press menu is two pages of five: Delete, Hide, Info, More, Close; More
+  shows Rename, Pause, Group, Back.
+- About/FAQ, the first-open About dialog and the footer links (privacy, share, rate, GitHub,
+  X, upstream's other apps) are hidden.

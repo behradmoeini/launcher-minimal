@@ -352,9 +352,11 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         val dateFormat = SimpleDateFormat("EEE, d MMM", Locale.getDefault())
         var dateText = dateFormat.format(Date())
 
+        val latin = extras.persianLatin
         dateText = when (extras.persianDate) {
-            app.olauncher.data.Extras.PERSIAN_BESIDE -> "$dateText  ·  ${app.olauncher.helper.PersianDate.format(withWeekday = false)}"
-            app.olauncher.data.Extras.PERSIAN_ONLY -> app.olauncher.helper.PersianDate.format()
+            app.olauncher.data.Extras.PERSIAN_BESIDE ->
+                "\u2068$dateText\u2069  ·  ${app.olauncher.helper.PersianDate.format(withWeekday = false, latin = latin)}"
+            app.olauncher.data.Extras.PERSIAN_ONLY -> app.olauncher.helper.PersianDate.format(latin = latin)
             else -> dateText
         }
 

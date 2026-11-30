@@ -26,6 +26,13 @@ import app.olauncher.helper.showToast
  * landscape settings layouts share one definition (each only holds an empty `plusSection`).
  */
 class PlusSettings(private val fragment: Fragment, private val onHomeChanged: () -> Unit) {
+    private companion object {
+        const val SECTION_HOME = 0
+        const val SECTION_APPS = 1
+        const val SECTION_LOOK = 2
+        const val SECTION_BACKUP = 3
+    }
+
     private val ctx get() = fragment.requireContext()
     private val extras by lazy { Extras(ctx) }
     private var container: LinearLayout? = null
@@ -69,65 +76,104 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
         c.removeAllViews()
         header(c, R.string.plus_features)
 
-        row(c, R.string.persian_date, persianText()) { v ->
-            v.showPopupMenu(configure = { m ->
-                m.add(0, Extras.PERSIAN_OFF, 0, R.string.off)
-                m.add(0, Extras.PERSIAN_BESIDE, 1, R.string.persian_beside)
-                m.add(0, Extras.PERSIAN_ONLY, 2, R.string.persian_only)
-            }) { extras.persianDate = it.itemId; changed() }
-        }
-        row(c, R.string.next_event, onOff(extras.showNextEvent)) {
-            if (extras.showNextEvent) { extras.showNextEvent = false; changed() }
-            else if (NextEvent.hasPermission(ctx)) { extras.showNextEvent = true; changed() }
-            else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
-        }
-        row(c, R.string.now_playing, onOff(extras.showNowPlaying)) {
-            if (extras.showNowPlaying) { extras.showNowPlaying = false; changed() }
-            else if (NowPlaying.hasAccess(ctx)) { extras.showNowPlaying = true; changed() }
-            else {
-                ctx.showToast(R.string.now_playing_access)
-                fragment.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        // Four folded sections, so the card is four lines until one is opened
+        section(c, SECTION_HOME, R.string.section_home) {
+            row(c, R.string.persian_date, persianText()) { v ->
+                v.showPopupMenu(configure = { m ->
+                    m.add(0, 0, 0, R.string.off)
+                    m.add(0, 1, 1, R.string.persian_beside_fa)
+                    m.add(0, 2, 2, R.string.persian_beside_en)
+                    m.add(0, 3, 3, R.string.persian_only_fa)
+                    m.add(0, 4, 4, R.string.persian_only_en)
+                }) {
+                    extras.persianDate = when (it.itemId) {
+                        1, 2 -> Extras.PERSIAN_BESIDE
+                        3, 4 -> Extras.PERSIAN_ONLY
+                        else -> Extras.PERSIAN_OFF
+                    }
+                    extras.persianLatin = it.itemId == 2 || it.itemId == 4
+                    changed()
+                }
             }
-        }
-        row(c, R.string.groups_on_home, onOff(extras.showGroupsOnHome)) {
-            extras.showGroupsOnHome = !extras.showGroupsOnHome; changed()
-        }
-        hint(c, R.string.groups_hint)
-        row(c, R.string.rank_by_usage, onOff(extras.sortByUsage)) {
-            extras.sortByUsage = !extras.sortByUsage; changed()
-        }
-        row(c, R.string.mindful_pause, ctx.getString(R.string.mindful_value, extras.mindfulApps.size, extras.mindfulSeconds)) { v ->
-            v.showPopupMenu(configure = { m -> listOf(3, 5, 10, 15, 30).forEachIndexed { i, s -> m.add(0, s, i, ctx.getString(R.string.seconds_n, s)) } }) {
-                extras.mindfulSeconds = it.itemId; changed()
+            row(c, R.string.next_event, onOff(extras.showNextEvent)) {
+                if (extras.showNextEvent) { extras.showNextEvent = false; changed() }
+                else if (NextEvent.hasPermission(ctx)) { extras.showNextEvent = true; changed() }
+                else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
             }
-        }
-        hint(c, R.string.mindful_hint)
-        row(c, R.string.focus_mode, focusText()) { v ->
-            v.showPopupMenu(configure = { m ->
-                m.add(0, 0, 0, R.string.off)
-                m.add(0, 1, 1, R.string.focus_set_hours)
-            }) { if (it.itemId == 0) { extras.focusEnabled = false; changed() } else askFocusHours() }
-        }
-        hint(c, R.string.focus_hint)
-        row(c, R.string.text_brightness, "${extras.textOpacity}%") { v ->
-            v.showPopupMenu(configure = { m -> listOf(100, 80, 60, 40).forEachIndexed { i, p -> m.add(0, p, i, "$p%") } }) {
-                extras.textOpacity = it.itemId; changed()
+            row(c, R.string.now_playing, onOff(extras.showNowPlaying)) {
+                if (extras.showNowPlaying) { extras.showNowPlaying = false; changed() }
+                else if (NowPlaying.hasAccess(ctx)) { extras.showNowPlaying = true; changed() }
+                else {
+                    ctx.showToast(R.string.now_playing_access)
+                    fragment.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
             }
+            row(c, R.string.groups_on_home, onOff(extras.showGroupsOnHome)) {
+                extras.showGroupsOnHome = !extras.showGroupsOnHome; changed()
+            }
+            hint(c, R.string.groups_hint)
         }
-        row(c, R.string.font, fontText()) { v ->
-            v.showPopupMenu(configure = { m ->
-                m.add(0, Extras.FONT_DEFAULT, 0, R.string.font_default)
-                m.add(0, Extras.FONT_SERIF, 1, R.string.font_serif)
-                m.add(0, Extras.FONT_MONO, 2, R.string.font_mono)
-            }) {
-                if (extras.font != it.itemId) {
-                    extras.font = it.itemId
-                    fragment.requireActivity().recreate()
+
+        section(c, SECTION_APPS, R.string.section_apps) {
+            row(c, R.string.rank_by_usage, onOff(extras.sortByUsage)) {
+                extras.sortByUsage = !extras.sortByUsage; changed()
+            }
+            row(c, R.string.mindful_pause, ctx.getString(R.string.mindful_value, extras.mindfulApps.size, extras.mindfulSeconds)) { v ->
+                v.showPopupMenu(configure = { m -> listOf(3, 5, 10, 15, 30).forEachIndexed { i, s -> m.add(0, s, i, ctx.getString(R.string.seconds_n, s)) } }) {
+                    extras.mindfulSeconds = it.itemId; changed()
+                }
+            }
+            hint(c, R.string.mindful_hint)
+            row(c, R.string.focus_mode, focusText()) { v ->
+                v.showPopupMenu(configure = { m ->
+                    m.add(0, 0, 0, R.string.off)
+                    m.add(0, 1, 1, R.string.focus_set_hours)
+                }) { if (it.itemId == 0) { extras.focusEnabled = false; changed() } else askFocusHours() }
+            }
+            hint(c, R.string.focus_hint)
+        }
+
+        section(c, SECTION_LOOK, R.string.section_look) {
+            row(c, R.string.text_brightness, "${extras.textOpacity}%") { v ->
+                v.showPopupMenu(configure = { m -> listOf(100, 80, 60, 40).forEachIndexed { i, p -> m.add(0, p, i, "$p%") } }) {
+                    extras.textOpacity = it.itemId; changed()
+                }
+            }
+            row(c, R.string.font, fontText()) { v ->
+                v.showPopupMenu(configure = { m ->
+                    m.add(0, Extras.FONT_DEFAULT, 0, R.string.font_default)
+                    m.add(0, Extras.FONT_SERIF, 1, R.string.font_serif)
+                    m.add(0, Extras.FONT_MONO, 2, R.string.font_mono)
+                }) {
+                    if (extras.font != it.itemId) {
+                        extras.font = it.itemId
+                        fragment.requireActivity().recreate()
+                    }
                 }
             }
         }
-        row(c, R.string.backup_settings, "") { backupFile.launch("olauncher-settings.json") }
-        row(c, R.string.restore_settings, "") { restoreFile.launch(arrayOf("application/json", "text/plain", "*/*")) }
+
+        section(c, SECTION_BACKUP, R.string.section_backup) {
+            row(c, R.string.backup_settings, "") { backupFile.launch("olauncher-settings.json") }
+            row(c, R.string.restore_settings, "") { restoreFile.launch(arrayOf("application/json", "text/plain", "*/*")) }
+        }
+    }
+
+    private var openSection: Int = -1
+
+    /** A tappable section title; its rows are added only while it is the open one. */
+    private fun section(parent: LinearLayout, id: Int, title: Int, rows: () -> Unit) {
+        val open = openSection == id
+        parent.addView(TextView(ctx, null, 0, R.style.TextSmall).apply {
+            text = (if (open) "▾  " else "▸  ") + ctx.getString(title)
+            setTextColor(primaryColor())
+            setPadding(dp(8), dp(14), dp(8), dp(6))
+            setOnClickListener {
+                openSection = if (open) -1 else id
+                refresh()
+            }
+        })
+        if (open) rows()
     }
 
     private fun changed() {
@@ -162,8 +208,8 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
     private fun onOff(on: Boolean) = ctx.getString(if (on) R.string.on else R.string.off)
     private fun persianText() = ctx.getString(
         when (extras.persianDate) {
-            Extras.PERSIAN_BESIDE -> R.string.persian_beside
-            Extras.PERSIAN_ONLY -> R.string.persian_only
+            Extras.PERSIAN_BESIDE -> if (extras.persianLatin) R.string.persian_beside_en else R.string.persian_beside_fa
+            Extras.PERSIAN_ONLY -> if (extras.persianLatin) R.string.persian_only_en else R.string.persian_only_fa
             else -> R.string.off
         }
     )

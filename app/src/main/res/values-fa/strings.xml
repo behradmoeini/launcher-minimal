@@ -201,4 +201,14 @@
     <string name="backup_failed">ذخیره‌ی فایل ممکن نشد</string>
     <string name="restore_done">تنظیمات بازگردانی شد</string>
     <string name="restore_failed">این فایل پشتیبان Olauncher+ نیست</string>
+    <string name="persian_beside_fa">کنار میلادی · فارسی</string>
+    <string name="persian_beside_en">کنار میلادی · حروف انگلیسی</string>
+    <string name="persian_only_fa">فقط شمسی · فارسی</string>
+    <string name="persian_only_en">فقط شمسی · حروف انگلیسی</string>
+    <string name="section_home">صفحه‌ی خانه</string>
+    <string name="section_apps">برنامه‌ها و جست‌وجو</string>
+    <string name="section_look">ظاهر</string>
+    <string name="section_backup">پشتیبان</string>
+    <string name="more">بیشتر</string>
+    <string name="back">برگشت</string>
 </resources>

@@ -85,6 +85,13 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         populatePrivateSpaceEntry()
         // Daily wallpaper is removed in this build
         (binding.dailyWallpaper.parent as? View)?.visibility = View.GONE
+        // About/FAQ and the links to upstream's pages, store listing and other apps are gone
+        binding.aboutOlauncher.visibility = View.GONE
+        listOf(binding.privacy, binding.share, binding.rate, binding.github, binding.twitter, binding.footer)
+            .forEach { it.visibility = View.GONE }
+        (binding.privacy.parent as? View)?.let { row ->
+            if (row != binding.scrollLayout) row.visibility = View.GONE
+        }
         plusSettings.attach(binding.plusSection)
         populateScreenTimeOnOff()
         populateLockSettings()
@@ -221,10 +228,8 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
     }
 
     private fun initObservers() {
-        if (prefs.firstSettingsOpen) {
-            viewModel.showDialog.postValue(Constants.Dialog.ABOUT)
-            prefs.firstSettingsOpen = false
-        }
+        // No About dialog on first open: About is removed in this build
+        if (prefs.firstSettingsOpen) prefs.firstSettingsOpen = false
         viewModel.isOlauncherDefault.observe(viewLifecycleOwner) {
             if (it) {
                 binding.setLauncher.text = getString(R.string.change_default_launcher)

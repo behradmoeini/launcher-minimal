@@ -314,8 +314,7 @@ class AppDrawerAdapter(
                         false -> 1.0f
                     }
                     appHideLayout.visibility = View.VISIBLE
-                    // Only allow renaming non hidden apps
-                    appRename.isVisible = flag != Constants.FLAG_HIDDEN_APPS
+                    showMenuPage(more = false, canRename = flag != Constants.FLAG_HIDDEN_APPS)
                     appPause.text = root.context.getString(
                         if (extras.isMindful(appModel.appPackage)) R.string.paused else R.string.pause
                     )
@@ -389,6 +388,8 @@ class AppDrawerAdapter(
                 }
             }
             appInfo.setOnClickListener { appInfoListener(appModel) }
+            appMore.setOnClickListener { showMenuPage(more = true, canRename = flag != Constants.FLAG_HIDDEN_APPS) }
+            appBack.setOnClickListener { showMenuPage(more = false, canRename = flag != Constants.FLAG_HIDDEN_APPS) }
             appPause.setOnClickListener {
                 pauseListener(appModel)
                 appHideLayout.visibility = View.GONE
@@ -411,6 +412,19 @@ class AppDrawerAdapter(
                 renameEndedListener()
             }
             appHide.setOnClickListener { appHideListener(appModel) }
+        }
+
+        // The long-press menu has two pages of five so each button keeps room for its label:
+        // the everyday actions first, the rest behind More.
+        private fun showMenuPage(more: Boolean, canRename: Boolean) = with(binding) {
+            appHide.isVisible = !more
+            appInfo.isVisible = !more
+            appDelete.isVisible = !more
+            appMore.isVisible = !more
+            appRename.isVisible = more && canRename
+            appPause.isVisible = more
+            appGroup.isVisible = more
+            appBack.isVisible = more
         }
 
         private fun getAppName(context: Context, appPackage: String, user: UserHandle): String {

@@ -35,6 +35,10 @@ class Extras(context: Context) {
     var persianDate: Int
         get() = prefs.getInt("persian_date", PERSIAN_OFF)
         set(v) = prefs.edit { putInt("persian_date", v) }
+    /** Persian date in English letters ("8 Azar") instead of Persian script. */
+    var persianLatin: Boolean
+        get() = prefs.getBoolean("persian_latin", false)
+        set(v) = prefs.edit { putBoolean("persian_latin", v) }
     var showNextEvent: Boolean
         get() = prefs.getBoolean("next_event", false)
         set(v) = prefs.edit { putBoolean("next_event", v) }

@@ -9,6 +9,18 @@ object PersianDate {
         "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند"
     )
     private val weekdays = arrayOf("یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه")
+    private val monthsLatin = arrayOf(
+        "Farvardin", "Ordibehesht", "Khordad", "Tir", "Mordad", "Shahrivar",
+        "Mehr", "Aban", "Azar", "Dey", "Bahman", "Esfand"
+    )
+    private val weekdaysLatin = arrayOf("Yekshanbe", "Doshanbe", "Seshanbe", "Chaharshanbe", "Panjshanbe", "Jome", "Shanbe")
+
+    // Unicode "first strong isolate" ... "pop directional isolate": a right-to-left run inside a
+    // left-to-right line (or the reverse) keeps its own order and never swaps places with the
+    // text around it, whatever the language of the phone.
+    private const val FSI = '\u2068'
+    private const val PDI = '\u2069'
+
 
     data class Date(val year: Int, val month: Int, val day: Int)
 
@@ -36,11 +48,20 @@ object PersianDate {
         for (c in s) append(if (c in '0'..'9') ('۰' + (c - '0')) else c)
     }
 
-    /** e.g. "شنبه ۸ آذر" */
-    fun format(cal: Calendar = Calendar.getInstance(), withWeekday: Boolean = true): String {
-        val d = today(cal)
-        val day = toPersianDigits(d.day.toString())
-        val text = "$day ${months[d.month - 1]}"
-        return if (withWeekday) "${weekdays[cal.get(Calendar.DAY_OF_WEEK) - 1]} $text" else text
+    /**
+     * "شنبه ۸ آذر" in Persian script, or "Shanbe 8 Azar" in English letters with Western digits.
+     * Wrapped in a directional isolate, so it can sit beside text of either direction.
+     */
+    fun format(cal: Calendar = Calendar.getInstance(), withWeekday: Boolean = true, latin: Boolean = false): String {
+        val d = fromGregorian(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH))
+        val weekday = cal.get(Calendar.DAY_OF_WEEK) - 1
+        val text = if (latin) {
+            val body = "${d.day} ${monthsLatin[d.month - 1]}"
+            if (withWeekday) "${weekdaysLatin[weekday]} $body" else body
+        } else {
+            val body = "${toPersianDigits(d.day.toString())} ${months[d.month - 1]}"
+            if (withWeekday) "${weekdays[weekday]} $body" else body
+        }
+        return "$FSI$text$PDI"
     }
 }

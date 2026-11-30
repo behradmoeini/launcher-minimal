@@ -16,4 +16,12 @@ class PersianDateTest {
 
     @Test
     fun digits() = assertEquals("۱۴۰۵", PersianDate.toPersianDigits("1405"))
+
+    @Test
+    fun formats() {
+        val cal = java.util.Calendar.getInstance().apply { set(2026, 10, 29) } // Sun 29 Nov 2026
+        assertEquals("\u2068یکشنبه ۸ آذر\u2069", PersianDate.format(cal))
+        assertEquals("\u2068Yekshanbe 8 Azar\u2069", PersianDate.format(cal, latin = true))
+        assertEquals("\u20688 Azar\u2069", PersianDate.format(cal, withWeekday = false, latin = true))
+    }
 }

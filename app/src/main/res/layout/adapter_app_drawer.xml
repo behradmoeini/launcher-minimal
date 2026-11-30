@@ -131,6 +131,38 @@
             app:drawableTopCompat="@drawable/ic_info" />
 
         <TextView
+            android:id="@+id/appMore"
+            style="@style/TextSmall"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:drawablePadding="2dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingHorizontal="8dp"
+            android:text="@string/more"
+            android:textSize="12sp"
+            android:visibility="visible"
+            app:drawableTopCompat="@drawable/ic_more" />
+
+        <TextView
+            android:id="@+id/appBack"
+            style="@style/TextSmall"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:drawablePadding="2dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingHorizontal="8dp"
+            android:text="@string/back"
+            android:textSize="12sp"
+            android:visibility="gone"
+            app:drawableTopCompat="@drawable/ic_back" />
+
+        <TextView
             android:id="@+id/appMenuClose"
             style="@style/TextSmall"
             android:layout_width="0dp"
