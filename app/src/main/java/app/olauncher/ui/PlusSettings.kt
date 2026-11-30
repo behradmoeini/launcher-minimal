@@ -115,6 +115,9 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
         }
 
         section(c, SECTION_APPS, R.string.section_apps) {
+            row(c, R.string.auto_open_single, onOff(extras.autoOpenSingle)) {
+                extras.autoOpenSingle = !extras.autoOpenSingle; changed()
+            }
             row(c, R.string.rank_by_usage, onOff(extras.sortByUsage)) {
                 extras.sortByUsage = !extras.sortByUsage; changed()
             }

@@ -148,7 +148,8 @@ class AppDrawerAdapter(
         return object : Filter() {
             override fun performFiltering(charSearch: CharSequence?): FilterResults {
                 isBangSearch = charSearch?.startsWith("!") ?: false
-                autoLaunch = allowAutoLaunch && (charSearch?.startsWith(" ")?.not() ?: true)
+                // Off unless the user turned it on: a search narrowed to one app waits for a tap
+                autoLaunch = extras.autoOpenSingle && allowAutoLaunch && (charSearch?.startsWith(" ")?.not() ?: true)
 
                 val source = appsList
                 val query = charSearch?.toString()?.trim().orEmpty()

@@ -211,4 +211,5 @@
     <string name="section_backup">پشتیبان</string>
     <string name="more">بیشتر</string>
     <string name="back">برگشت</string>
+    <string name="auto_open_single">باز شدن خودکار تنها نتیجه</string>
 </resources>

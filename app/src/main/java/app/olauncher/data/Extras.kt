@@ -63,6 +63,11 @@ class Extras(context: Context) {
         get() = prefs.getBoolean("sort_usage", true)
         set(v) = prefs.edit { putBoolean("sort_usage", v) }
 
+    /** Open the app by itself when a search leaves exactly one. Upstream's default was on. */
+    var autoOpenSingle: Boolean
+        get() = prefs.getBoolean("auto_open_single", false)
+        set(v) = prefs.edit { putBoolean("auto_open_single", v) }
+
     // Mindful pause
     var mindfulApps: Set<String>
         get() = prefs.getStringSet("mindful_apps", emptySet()).orEmpty().toSet()

@@ -244,4 +244,5 @@
     <string name="section_backup">Backup</string>
     <string name="more">More</string>
     <string name="back">Back</string>
+    <string name="auto_open_single">Open the only match by itself</string>
 </resources>
