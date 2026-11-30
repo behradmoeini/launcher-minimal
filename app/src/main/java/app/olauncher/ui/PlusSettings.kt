@@ -32,9 +32,11 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
 
     private val calendarPermission: ActivityResultLauncher<String> =
         fragment.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            extras.showNextEvent = granted
+            val pending = pendingPlace
+            pendingPlace = null
+            if (granted && pending != null) extras.setPlacement(pending.first, pending.second)
             if (!granted) ctx.showToast(R.string.calendar_permission_needed)
-            refresh()
+            changed()
         }
     private val notificationPermission: ActivityResultLauncher<String> =
         fragment.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -69,6 +71,7 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
     }
 
     private var homeSlot: LinearLayout? = null
+    private var widgetsCard: LinearLayout? = null
     private var lookSlot: LinearLayout? = null
     private var appsCard: LinearLayout? = null
     private var topSlot: LinearLayout? = null
@@ -81,6 +84,14 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
     fun attach(homeCard: LinearLayout, appearanceCard: LinearLayout, appsSection: LinearLayout,
                topCard: LinearLayout, topAnchor: View) {
         homeSlot = slot().also { homeCard.addView(it) }
+        // A card of its own for the widgets, right under Home screen, styled like the cards
+        val scroll = homeCard.parent as android.view.ViewGroup
+        widgetsCard = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = homeCard.background?.constantState?.newDrawable()?.mutate()
+            setPadding(homeCard.paddingLeft, homeCard.paddingTop, homeCard.paddingRight, homeCard.paddingBottom)
+            layoutParams = LinearLayout.LayoutParams(homeCard.layoutParams as android.view.ViewGroup.MarginLayoutParams)
+        }.also { scroll.addView(it, scroll.indexOfChild(homeCard) + 1) }
         lookSlot = slot().also { appearanceCard.addView(it) }
         appsCard = appsSection
         topSlot = slot().also { topCard.addView(it, topCard.indexOfChild(topAnchor) + 1) }
@@ -97,10 +108,11 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
         val home = homeSlot ?: return
         val look = lookSlot ?: return
         val apps = appsCard ?: return
+        val widgets = widgetsCard ?: return
         val top = topSlot ?: return
         if (extras.showNowPlaying && !NowPlaying.hasAccess(ctx)) extras.showNowPlaying = false
         if (extras.showNextEvent && !NextEvent.hasPermission(ctx)) extras.showNextEvent = false
-        listOf(home, look, apps, top).forEach { it.removeAllViews() }
+        listOf(home, look, apps, top, widgets).forEach { it.removeAllViews() }
 
         // Home screen card
         row(home, R.string.persian_date, persianText()) { v ->
@@ -120,34 +132,8 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
                 changed()
             }
         }
-        row(home, R.string.next_event, onOff(extras.showNextEvent)) {
-            if (extras.showNextEvent) { extras.showNextEvent = false; changed() }
-            else if (NextEvent.hasPermission(ctx)) { extras.showNextEvent = true; changed() }
-            else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
-        }
-        row(home, R.string.now_playing, onOff(extras.showNowPlaying)) {
-            if (extras.showNowPlaying) { extras.showNowPlaying = false; changed() }
-            else if (NowPlaying.hasAccess(ctx)) { extras.showNowPlaying = true; changed() }
-            else {
-                ctx.showToast(R.string.now_playing_access)
-                fragment.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            }
-        }
-        row(home, R.string.daily_verse, onOff(extras.showVerse)) {
-            extras.showVerse = !extras.showVerse; changed()
-        }
-        row(home, R.string.verse_lock_screen, onOff(extras.verseOnLockScreen)) {
-            if (extras.verseOnLockScreen) {
-                extras.verseOnLockScreen = false
-                app.olauncher.helper.VerseNotification.cancel(ctx)
-                changed()
-            } else if (app.olauncher.helper.VerseNotification.canPost(ctx)) {
-                enableLockVerse()
-            } else notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        row(home, R.string.groups_on_home, onOff(extras.showGroupsOnHome)) {
-            extras.showGroupsOnHome = !extras.showGroupsOnHome; changed()
-        }
+        // Widgets card
+        buildWidgets(widgets)
 
         // Appearance card
         row(look, R.string.text_brightness, "${extras.textOpacity}%") { v ->
@@ -200,6 +186,77 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
         // Top card, beside Check for updates: plain actions in its own style
         action(top, R.string.backup_settings) { backupFile.launch("settings.json") }
         action(top, R.string.restore_settings) { restoreFile.launch(arrayOf("application/json", "text/plain", "*/*")) }
+    }
+
+    private fun placeText(place: Int) = ctx.getString(
+        when (place) {
+            Extras.TOP -> R.string.place_top
+            Extras.BOTTOM -> R.string.place_bottom
+            else -> R.string.off
+        }
+    )
+
+    private fun widgetTitle(id: String) = when (id) {
+        Extras.W_EVENT -> R.string.next_event
+        Extras.W_MUSIC -> R.string.now_playing
+        Extras.W_VERSE -> R.string.daily_verse
+        Extras.W_NOTE -> R.string.note
+        Extras.W_PROGRESS -> R.string.day_progress
+        Extras.W_NOWRUZ -> R.string.nowruz_countdown
+        else -> R.string.groups_on_home
+    }
+
+    /** Turning a widget on may need a permission first; the placement is saved once granted. */
+    private var pendingPlace: Pair<String, Int>? = null
+
+    private fun place(id: String, place: Int) {
+        if (place != Extras.OFF) {
+            if (id == Extras.W_EVENT && !NextEvent.hasPermission(ctx)) {
+                pendingPlace = id to place
+                calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+                return
+            }
+            if (id == Extras.W_MUSIC && !NowPlaying.hasAccess(ctx)) {
+                ctx.showToast(R.string.now_playing_access)
+                NowPlaying.setListenerEnabled(ctx, true)
+                extras.setPlacement(id, place)
+                fragment.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                return
+            }
+        }
+        extras.setPlacement(id, place)
+        if (id == Extras.W_MUSIC) NowPlaying.setListenerEnabled(ctx, place != Extras.OFF)
+        changed()
+    }
+
+    private fun buildWidgets(card: LinearLayout) {
+        header(card, R.string.widgets)
+        val order = extras.widgetOrder
+        order.forEachIndexed { index, id ->
+            row(card, widgetTitle(id), placeText(extras.placement(id))) { v ->
+                v.showPopupMenu(configure = { m ->
+                    m.add(0, Extras.TOP, 0, R.string.place_top)
+                    m.add(0, Extras.BOTTOM, 1, R.string.place_bottom)
+                    m.add(0, Extras.OFF, 2, R.string.off)
+                    if (index > 0) m.add(0, 100, 3, R.string.move_up)
+                }) {
+                    if (it.itemId == 100) { extras.moveWidgetUp(id); changed() } else place(id, it.itemId)
+                }
+            }
+        }
+        hint(card, R.string.widgets_hint)
+        row(card, R.string.verse_font, ctx.getString(if (extras.verseNastaliq) R.string.font_nastaliq else R.string.font_default)) {
+            extras.verseNastaliq = !extras.verseNastaliq; changed()
+        }
+        row(card, R.string.verse_lock_screen, onOff(extras.verseOnLockScreen)) {
+            if (extras.verseOnLockScreen) {
+                extras.verseOnLockScreen = false
+                app.olauncher.helper.VerseNotification.cancel(ctx)
+                changed()
+            } else if (app.olauncher.helper.VerseNotification.canPost(ctx)) {
+                enableLockVerse()
+            } else notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     private fun action(parent: LinearLayout, title: Int, onClick: () -> Unit) {

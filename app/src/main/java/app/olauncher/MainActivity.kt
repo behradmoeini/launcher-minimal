@@ -122,6 +122,8 @@ class MainActivity : AppCompatActivity() {
         // Daily wallpaper is removed in this build: stop a job a previous version scheduled.
         // The wallpaper currently set stays as it is.
         if (prefs.dailyWallpaper) viewModel.cancelWallpaperWorker()
+        // The media listener is only bound while the "now playing" widget is in use
+        app.olauncher.helper.NowPlaying.setListenerEnabled(this, app.olauncher.data.Extras(this).showNowPlaying)
 
         initObservers(viewModel)
         viewModel.getAppList()

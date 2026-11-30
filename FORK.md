@@ -109,3 +109,19 @@ Ferdowsi), so it works offline; the date picks one, cycling through all of them.
 - Home screen → Couplet on the lock screen: a quiet, ongoing notification
   (`helper/VerseNotification.kt`), because no app can draw on the lock screen itself. It is
   posted when the home screen first appears each day, with no alarm or background work.
+
+## Widgets (Settings → Widgets)
+Every home-screen line is a widget with a placement — Top (under the clock), Bottom (under the
+apps) or Off — and an order (`Extras.placement`, `Extras.widgetOrder`); `HomeFragment.arrangeWidgets`
+moves the views into the two containers. Widgets: next event, now playing, couplet of the day,
+note (one line, long press to edit), day and year progress, days to Nowruz, groups.
+The couplet is set in IranNastaliq (the font Ganjoor uses; SIL OFL, `licenses/OFL-IranNastaliq.txt`,
+shipped unmodified because of its reserved font name), switchable to the default font.
+
+## Battery, second pass
+- The accessibility service listened to clicks in `app.olauncher`, a package this fork does not
+  have, so Android delivered every app's click events to it. It is scoped to this app's package.
+- The media listener component is disabled while the now-playing widget is off, so the system
+  does not keep it bound.
+- The update check runs at most every 6 hours (was 30 minutes).
+- Widgets are computed when the home screen appears; none runs a timer.

@@ -249,4 +249,22 @@
     <string name="daily_verse">Persian couplet of the day</string>
     <string name="verse_lock_screen">Couplet on the lock screen</string>
     <string name="notification_permission_needed">Notification permission is needed for this</string>
+    <string name="widgets">Widgets</string>
+    <string name="widgets_hint">Tap a widget to put it under the clock, under the apps, or turn it off. Move up changes the order.</string>
+    <string name="place_top">Top</string>
+    <string name="place_bottom">Bottom</string>
+    <string name="move_up">Move up</string>
+    <string name="note">Note</string>
+    <string name="note_hint">One line, e.g. today\'s goal</string>
+    <string name="note_placeholder">Tap to write a note</string>
+    <string name="day_progress">Day and year</string>
+    <string name="progress_line">%1$s  day %2$d%% · year %3$d%%</string>
+    <string name="nowruz_countdown">Days to Nowruz</string>
+    <string name="nowruz_today">Nowruz mobarak 🌱</string>
+    <plurals name="days_to_nowruz">
+        <item quantity="one">%d day to Nowruz</item>
+        <item quantity="other">%d days to Nowruz</item>
+    </plurals>
+    <string name="verse_font">Couplet font</string>
+    <string name="font_nastaliq">Nastaliq</string>
 </resources>

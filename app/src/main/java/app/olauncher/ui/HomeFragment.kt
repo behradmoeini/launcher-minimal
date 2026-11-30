@@ -30,6 +30,7 @@ import app.olauncher.MainViewModel
 import app.olauncher.R
 import app.olauncher.data.AppModel
 import app.olauncher.data.Constants
+import app.olauncher.data.Extras
 import app.olauncher.data.Prefs
 import app.olauncher.databinding.FragmentHomeBinding
 import app.olauncher.helper.appUsagePermissionGranted
@@ -78,6 +79,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
         deviceManager = context?.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
 
+        createWidgetViews()
         initObservers()
         setHomeAlignment(prefs.homeAlignment)
         initSwipeTouchListener()
@@ -93,6 +95,8 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         }
         binding.wallpaperDim.alpha = extras.wallpaperDim.coerceIn(0, 80) / 100f
 
+        arrangeWidgets()
+
         if (extras.showNextEvent) {
             val ctx = requireContext().applicationContext
             viewLifecycleOwner.lifecycleScope.launch {
@@ -107,9 +111,28 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         } else binding.tvNextEvent.isVisible = false
 
         if (extras.showVerse) {
+            styleVerse()
             if (shownVerse == null) shownVerse = app.olauncher.helper.Verses.ofDay()
             showVerse(shownVerse!!)
         } else binding.tvVerse.isVisible = false
+
+        val note = extras.note
+        tvNote.isVisible = extras.placement(Extras.W_NOTE) != Extras.OFF
+        tvNote.text = note.ifEmpty { getString(R.string.note_placeholder) }
+        tvNote.alpha = if (note.isEmpty()) 0.45f else 1f
+
+        tvProgress.isVisible = extras.placement(Extras.W_PROGRESS) != Extras.OFF
+        if (tvProgress.isVisible) {
+            val (day, year) = app.olauncher.helper.HomeWidgets.progress()
+            tvProgress.text = getString(R.string.progress_line, app.olauncher.helper.HomeWidgets.bar(day), day, year)
+        }
+
+        tvNowruz.isVisible = extras.placement(Extras.W_NOWRUZ) != Extras.OFF
+        if (tvNowruz.isVisible) {
+            val days = app.olauncher.helper.HomeWidgets.daysToNowruz()
+            tvNowruz.text = if (days == 0) getString(R.string.nowruz_today)
+            else resources.getQuantityString(R.plurals.days_to_nowruz, days, days)
+        }
 
         val groups = if (extras.showGroupsOnHome) extras.allGroups() else emptyList()
         binding.homeGroups.isVisible = groups.isNotEmpty()
@@ -132,8 +155,99 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
     private fun refreshDateTimeVisibility() {
         val b = _binding ?: return
-        b.dateTimeLayout.isVisible = prefs.dateTimeVisibility != Constants.DateTime.OFF ||
-                b.tvNextEvent.isVisible || b.tvNowPlaying.isVisible || b.tvVerse.isVisible
+        val anyTop = (0 until topWidgets.childCount).any { topWidgets.getChildAt(it).isVisible }
+        b.dateTimeLayout.isVisible = prefs.dateTimeVisibility != Constants.DateTime.OFF || anyTop
+    }
+
+    // Widget views: the ones in the layout plus three made here. They are moved between the
+    // container under the clock and the one under the apps, in the user's order.
+    private lateinit var topWidgets: android.widget.LinearLayout
+    private lateinit var bottomWidgets: android.widget.LinearLayout
+    private lateinit var tvNote: TextView
+    private lateinit var tvProgress: TextView
+    private lateinit var tvNowruz: TextView
+
+    private fun widgetText(): TextView = TextView(requireContext(), null, 0, R.style.TextSmall).apply {
+        val pad = (3 * resources.displayMetrics.density).toInt()
+        setPadding(pad, (6 * resources.displayMetrics.density).toInt(), pad, 0)
+        isVisible = false
+    }
+
+    private fun createWidgetViews() {
+        val vertical = android.widget.LinearLayout.VERTICAL
+        topWidgets = android.widget.LinearLayout(requireContext()).apply { orientation = vertical }
+        bottomWidgets = android.widget.LinearLayout(requireContext()).apply {
+            orientation = vertical
+            setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
+        }
+        binding.dateTimeLayout.addView(topWidgets)
+        binding.homeAppsLayout.addView(bottomWidgets)
+        tvNote = widgetText().apply {
+            setOnLongClickListener { editNote(); true }
+            setOnClickListener { if (extras.note.isEmpty()) editNote() }
+        }
+        tvProgress = widgetText().apply { fontFeatureSettings = "tnum" }
+        tvNowruz = widgetText()
+    }
+
+    private fun widgetView(id: String): View = when (id) {
+        Extras.W_EVENT -> binding.tvNextEvent
+        Extras.W_MUSIC -> binding.tvNowPlaying
+        Extras.W_VERSE -> binding.tvVerse
+        Extras.W_NOTE -> tvNote
+        Extras.W_PROGRESS -> tvProgress
+        Extras.W_NOWRUZ -> tvNowruz
+        else -> binding.homeGroups
+    }
+
+    private fun arrangeWidgets() {
+        val gravity = prefs.homeAlignment
+        topWidgets.gravity = gravity
+        bottomWidgets.gravity = gravity
+        for (id in extras.widgetOrder) {
+            val v = widgetView(id)
+            (v.parent as? android.view.ViewGroup)?.removeView(v)
+            when (extras.placement(id)) {
+                Extras.TOP -> topWidgets.addView(v)
+                Extras.BOTTOM -> bottomWidgets.addView(v)
+            }
+        }
+    }
+
+    private fun styleVerse() {
+        val v = binding.tvVerse
+        if (extras.verseNastaliq) {
+            v.typeface = androidx.core.content.res.ResourcesCompat.getFont(requireContext(), R.font.nastaliq)
+            // IranNastaliq draws small for its point size and needs room for its descenders
+            v.textSize = 24f
+            v.setLineSpacing(0f, 1.15f)
+        } else {
+            v.typeface = null
+            v.textSize = 14f
+            v.setLineSpacing(0f, 1.25f)
+        }
+    }
+
+    private fun editNote() {
+        val ctx = requireContext()
+        val input = android.widget.EditText(ctx).apply {
+            setText(extras.note)
+            hint = getString(R.string.note_hint)
+            setSingleLine()
+            setSelection(text.length)
+        }
+        val box = android.widget.FrameLayout(ctx).apply {
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        androidx.appcompat.app.AlertDialog.Builder(ctx)
+            .setTitle(R.string.note)
+            .setView(box)
+            .setPositiveButton(R.string.okay) { _, _ -> extras.note = input.text.toString(); populateExtras() }
+            .setNeutralButton(R.string.remove) { _, _ -> extras.note = ""; populateExtras() }
+            .show()
+        input.requestFocus()
     }
 
     // The couplet of the day; a tap shows the next one, until the day changes.

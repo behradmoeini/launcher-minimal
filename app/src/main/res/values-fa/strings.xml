@@ -216,4 +216,22 @@
     <string name="daily_verse">بیت روز</string>
     <string name="verse_lock_screen">بیت روز روی صفحه‌ی قفل</string>
     <string name="notification_permission_needed">برای این کار اجازه‌ی اعلان لازم است</string>
+    <string name="widgets">ویجت‌ها</string>
+    <string name="widgets_hint">با لمس هر ویجت، جایش را زیر ساعت، زیر برنامه‌ها یا خاموش انتخاب کنید. «بالاتر» ترتیب را عوض می‌کند.</string>
+    <string name="place_top">بالا</string>
+    <string name="place_bottom">پایین</string>
+    <string name="move_up">بالاتر</string>
+    <string name="note">یادداشت</string>
+    <string name="note_hint">یک خط، مثلاً هدف امروز</string>
+    <string name="note_placeholder">برای نوشتن یادداشت لمس کنید</string>
+    <string name="day_progress">روز و سال</string>
+    <string name="progress_line">%1$s  روز %2$d٪ · سال %3$d٪</string>
+    <string name="nowruz_countdown">روزشمار نوروز</string>
+    <string name="nowruz_today">نوروز مبارک 🌱</string>
+    <plurals name="days_to_nowruz">
+        <item quantity="one">%d روز تا نوروز</item>
+        <item quantity="other">%d روز تا نوروز</item>
+    </plurals>
+    <string name="verse_font">فونت بیت</string>
+    <string name="font_nastaliq">نستعلیق</string>
 </resources>

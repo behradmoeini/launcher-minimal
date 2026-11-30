@@ -25,6 +25,19 @@ class Extras(context: Context) {
         const val FONT_MONO = 2
 
         const val FOCUS_GROUP = "focus"
+
+        const val OFF = 0
+        const val TOP = 1
+        const val BOTTOM = 2
+
+        const val W_EVENT = "event"
+        const val W_MUSIC = "music"
+        const val W_VERSE = "verse"
+        const val W_NOTE = "note"
+        const val W_PROGRESS = "progress"
+        const val W_NOWRUZ = "nowruz"
+        const val W_GROUPS = "groups"
+        val ALL_WIDGETS = listOf(W_EVENT, W_MUSIC, W_VERSE, W_NOTE, W_PROGRESS, W_NOWRUZ, W_GROUPS)
     }
 
     private val prefs: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -39,24 +52,56 @@ class Extras(context: Context) {
     var persianLatin: Boolean
         get() = prefs.getBoolean("persian_latin", false)
         set(v) = prefs.edit { putBoolean("persian_latin", v) }
+    // Home widgets: each one is off, under the clock (top) or under the apps (bottom), in an
+    // order the user sets. The old on/off switches read and write the placement.
+    fun placement(id: String): Int = prefs.getInt("w_place_$id", defaultPlacement(id))
+    fun setPlacement(id: String, place: Int) = prefs.edit { putInt("w_place_$id", place) }
+    private fun defaultPlacement(id: String) = when (id) {
+        W_EVENT -> if (prefs.getBoolean("next_event", false)) TOP else OFF
+        W_MUSIC -> if (prefs.getBoolean("now_playing", false)) TOP else OFF
+        W_VERSE -> if (prefs.getBoolean("verse_home", false)) TOP else OFF
+        W_GROUPS -> if (prefs.getBoolean("groups_home", true)) BOTTOM else OFF
+        else -> OFF
+    }
+
+    var widgetOrder: List<String>
+        get() {
+            val saved = prefs.getString("w_order", null)?.split(',')?.filter { it in ALL_WIDGETS }.orEmpty()
+            return saved + ALL_WIDGETS.filter { it !in saved }
+        }
+        set(v) = prefs.edit { putString("w_order", v.joinToString(",")) }
+
+    fun moveWidgetUp(id: String) {
+        val list = widgetOrder.toMutableList()
+        val i = list.indexOf(id)
+        if (i > 0) { list.removeAt(i); list.add(i - 1, id); widgetOrder = list }
+    }
+
     var showNextEvent: Boolean
-        get() = prefs.getBoolean("next_event", false)
-        set(v) = prefs.edit { putBoolean("next_event", v) }
+        get() = placement(W_EVENT) != OFF
+        set(v) = setPlacement(W_EVENT, if (v) TOP else OFF)
     var showNowPlaying: Boolean
-        get() = prefs.getBoolean("now_playing", false)
-        set(v) = prefs.edit { putBoolean("now_playing", v) }
+        get() = placement(W_MUSIC) != OFF
+        set(v) = setPlacement(W_MUSIC, if (v) TOP else OFF)
     var showVerse: Boolean
-        get() = prefs.getBoolean("verse_home", false)
-        set(v) = prefs.edit { putBoolean("verse_home", v) }
+        get() = placement(W_VERSE) != OFF
+        set(v) = setPlacement(W_VERSE, if (v) TOP else OFF)
+    var showGroupsOnHome: Boolean
+        get() = placement(W_GROUPS) != OFF
+        set(v) = setPlacement(W_GROUPS, if (v) BOTTOM else OFF)
+
+    var verseNastaliq: Boolean
+        get() = prefs.getBoolean("verse_nastaliq", true)
+        set(v) = prefs.edit { putBoolean("verse_nastaliq", v) }
     var verseOnLockScreen: Boolean
         get() = prefs.getBoolean("verse_lock", false)
         set(v) = prefs.edit { putBoolean("verse_lock", v) }
     var verseNotifiedDay: String
         get() = prefs.getString("verse_day", "").orEmpty()
         set(v) = prefs.edit { putString("verse_day", v) }
-    var showGroupsOnHome: Boolean
-        get() = prefs.getBoolean("groups_home", true)
-        set(v) = prefs.edit { putBoolean("groups_home", v) }
+    var note: String
+        get() = prefs.getString("note", "").orEmpty()
+        set(v) = prefs.edit { putString("note", v.trim()) }
 
     // Look
     /** Text opacity on the home screen, in percent. */

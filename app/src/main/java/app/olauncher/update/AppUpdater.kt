@@ -35,7 +35,8 @@ import java.security.MessageDigest
 object AppUpdater {
     private const val TAG = "AppUpdater"
     private const val PREFS = "app_update"
-    private const val CHECK_INTERVAL_MS = 30 * 60 * 1000L
+    // Every 6 hours at most: each check is a network wake-up. Settings → Check for updates asks at once.
+    private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
     private val FULL_SHA = Regex("^[0-9a-f]{40}$")
 
     /** Baked in by CI on main builds. Empty means a local or branch build: never asks. */

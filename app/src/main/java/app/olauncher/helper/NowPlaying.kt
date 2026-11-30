@@ -22,6 +22,19 @@ class NowPlaying(private val context: Context, private val onLine: (String?) -> 
     private var controller: MediaController? = null
 
     companion object {
+        /**
+         * The listener exists only for this widget. With the widget off it is disabled, so the
+         * system stops keeping it bound in the background.
+         */
+        fun setListenerEnabled(context: Context, on: Boolean) {
+            val pm = context.packageManager
+            val component = ComponentName(context, MediaListener::class.java)
+            val state = if (on) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+            else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            if (pm.getComponentEnabledSetting(component) != state)
+                pm.setComponentEnabledSetting(component, state, android.content.pm.PackageManager.DONT_KILL_APP)
+        }
+
         fun hasAccess(context: Context): Boolean {
             val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
             return enabled.contains(ComponentName(context, MediaListener::class.java).flattenToString())
