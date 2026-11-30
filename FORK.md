@@ -1,9 +1,7 @@
-# Sade (fork of tanujnotes/Olauncher)
-
-"Sade" is Persian ساده, "simple".
+# Plain (fork of tanujnotes/Olauncher)
 
 Installs beside the store version as `app.olauncher.plus` (the id is permanent: changing it
-would break updates of installed copies), named "Sade".
+would break updates of installed copies), named "Plain".
 
 ## Updates
 Builds are signed outside CI, because the signing key is never in the repository, and published
