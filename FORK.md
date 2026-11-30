@@ -1,6 +1,9 @@
-# Olauncher+ (fork of tanujnotes/Olauncher)
+# Sade (fork of tanujnotes/Olauncher)
 
-Installs beside the store version as `app.olauncher.plus`, named "Olauncher+".
+"Sade" is Persian ساده, "simple".
+
+Installs beside the store version as `app.olauncher.plus` (the id is permanent: changing it
+would break updates of installed copies), named "Sade".
 
 ## Updates
 Builds are signed outside CI, because the signing key is never in the repository, and published
@@ -56,7 +59,7 @@ publishes a build). Without it nobody can build an APK Android accepts as an upd
 updater only downloads from this repository's own `apk` branch, and
 deletes any download not signed with the installed copy's key before the installer sees it.
 
-## Olauncher+ features (Settings → Olauncher+)
+## Features
 State lives in `data/Extras.kt` (its own preference files, so launch counts never touch the main
 one); the settings card is built in `ui/PlusSettings.kt`.
 - **Persian date** beside the Gregorian one or instead of it, in Persian script or English
@@ -78,8 +81,6 @@ one); the settings card is built in `ui/PlusSettings.kt`.
 - **Back up / restore settings** as one JSON file (`helper/SettingsBackup.kt`).
 
 ## Trimmed menus
-- The Olauncher+ settings card is four folded sections (Home screen, Apps and search, Look,
-  Backup); one opens at a time.
 - The app list's long-press menu is two pages of five: Delete, Hide, Info, More, Close; More
   shows Rename, Pause, Group, Back.
 - About/FAQ, the first-open About dialog and the footer links (privacy, share, rate, GitHub,

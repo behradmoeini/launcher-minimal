@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.View
+import android.widget.LinearLayout
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
@@ -92,7 +93,13 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         (binding.privacy.parent as? View)?.let { row ->
             if (row != binding.scrollLayout) row.visibility = View.GONE
         }
-        plusSettings.attach(binding.plusSection)
+        plusSettings.attach(
+            homeCard = cardOf(binding.homeAppsNum),
+            appearanceCard = cardOf(binding.appThemeText),
+            appsSection = binding.plusSection,
+            topCard = binding.checkUpdates.parent as LinearLayout,
+            topAnchor = binding.checkUpdates,
+        )
         populateScreenTimeOnOff()
         populateLockSettings()
         // Home button for recents feature disabled
@@ -723,6 +730,13 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
 
     // Upstream's paid-app prompt is not shown in this build
     private fun populateProMessage() = Unit
+
+    /** The rounded card a settings view sits in: its ancestor directly under the scroll layout. */
+    private fun cardOf(view: View): LinearLayout {
+        var v: View = view
+        while ((v.parent as View) != binding.scrollLayout) v = v.parent as View
+        return v as LinearLayout
+    }
 
     override fun onResume() {
         super.onResume()

@@ -22,20 +22,13 @@ import app.olauncher.helper.showPopupMenu
 import app.olauncher.helper.showToast
 
 /**
- * The settings card for the features this fork adds. Built in code so the portrait and
- * landscape settings layouts share one definition (each only holds an empty `plusSection`).
+ * The settings rows for the features this fork adds, built in code so the portrait and
+ * landscape settings layouts share one definition. See [attach] for where each row goes.
  */
 class PlusSettings(private val fragment: Fragment, private val onHomeChanged: () -> Unit) {
-    private companion object {
-        const val SECTION_HOME = 0
-        const val SECTION_APPS = 1
-        const val SECTION_LOOK = 2
-        const val SECTION_BACKUP = 3
-    }
 
     private val ctx get() = fragment.requireContext()
     private val extras by lazy { Extras(ctx) }
-    private var container: LinearLayout? = null
 
     private val calendarPermission: ActivityResultLauncher<String> =
         fragment.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -63,120 +56,128 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
         }
     }
 
-    fun attach(section: LinearLayout) {
-        container = section
+    private var homeSlot: LinearLayout? = null
+    private var lookSlot: LinearLayout? = null
+    private var appsCard: LinearLayout? = null
+    private var topSlot: LinearLayout? = null
+
+    /**
+     * Each option goes into the card it belongs to: home-screen lines into Home screen, font and
+     * brightness into Appearance, backup beside Check for updates, and the app-list options into
+     * their own "Apps and search" card ([appsSection], the empty card in the layout).
+     */
+    fun attach(homeCard: LinearLayout, appearanceCard: LinearLayout, appsSection: LinearLayout,
+               topCard: LinearLayout, topAnchor: View) {
+        homeSlot = slot().also { homeCard.addView(it) }
+        lookSlot = slot().also { appearanceCard.addView(it) }
+        appsCard = appsSection
+        topSlot = slot().also { topCard.addView(it, topCard.indexOfChild(topAnchor) + 1) }
         refresh()
     }
 
-    /** Re-reads settings; call from onResume so returning from a system screen updates the card. */
-    fun refresh() {
-        val c = container ?: return
-        if (extras.showNowPlaying && !NowPlaying.hasAccess(ctx)) extras.showNowPlaying = false
-        if (extras.showNextEvent && !NextEvent.hasPermission(ctx)) extras.showNextEvent = false
-        c.removeAllViews()
-        header(c, R.string.plus_features)
-
-        // Four folded sections, so the card is four lines until one is opened
-        section(c, SECTION_HOME, R.string.section_home) {
-            row(c, R.string.persian_date, persianText()) { v ->
-                v.showPopupMenu(configure = { m ->
-                    m.add(0, 0, 0, R.string.off)
-                    m.add(0, 1, 1, R.string.persian_beside_fa)
-                    m.add(0, 2, 2, R.string.persian_beside_en)
-                    m.add(0, 3, 3, R.string.persian_only_fa)
-                    m.add(0, 4, 4, R.string.persian_only_en)
-                }) {
-                    extras.persianDate = when (it.itemId) {
-                        1, 2 -> Extras.PERSIAN_BESIDE
-                        3, 4 -> Extras.PERSIAN_ONLY
-                        else -> Extras.PERSIAN_OFF
-                    }
-                    extras.persianLatin = it.itemId == 2 || it.itemId == 4
-                    changed()
-                }
-            }
-            row(c, R.string.next_event, onOff(extras.showNextEvent)) {
-                if (extras.showNextEvent) { extras.showNextEvent = false; changed() }
-                else if (NextEvent.hasPermission(ctx)) { extras.showNextEvent = true; changed() }
-                else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
-            }
-            row(c, R.string.now_playing, onOff(extras.showNowPlaying)) {
-                if (extras.showNowPlaying) { extras.showNowPlaying = false; changed() }
-                else if (NowPlaying.hasAccess(ctx)) { extras.showNowPlaying = true; changed() }
-                else {
-                    ctx.showToast(R.string.now_playing_access)
-                    fragment.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                }
-            }
-            row(c, R.string.groups_on_home, onOff(extras.showGroupsOnHome)) {
-                extras.showGroupsOnHome = !extras.showGroupsOnHome; changed()
-            }
-            hint(c, R.string.groups_hint)
-        }
-
-        section(c, SECTION_APPS, R.string.section_apps) {
-            row(c, R.string.auto_open_single, onOff(extras.autoOpenSingle)) {
-                extras.autoOpenSingle = !extras.autoOpenSingle; changed()
-            }
-            row(c, R.string.rank_by_usage, onOff(extras.sortByUsage)) {
-                extras.sortByUsage = !extras.sortByUsage; changed()
-            }
-            row(c, R.string.mindful_pause, ctx.getString(R.string.mindful_value, extras.mindfulApps.size, extras.mindfulSeconds)) { v ->
-                v.showPopupMenu(configure = { m -> listOf(3, 5, 10, 15, 30).forEachIndexed { i, s -> m.add(0, s, i, ctx.getString(R.string.seconds_n, s)) } }) {
-                    extras.mindfulSeconds = it.itemId; changed()
-                }
-            }
-            hint(c, R.string.mindful_hint)
-            row(c, R.string.focus_mode, focusText()) { v ->
-                v.showPopupMenu(configure = { m ->
-                    m.add(0, 0, 0, R.string.off)
-                    m.add(0, 1, 1, R.string.focus_set_hours)
-                }) { if (it.itemId == 0) { extras.focusEnabled = false; changed() } else askFocusHours() }
-            }
-            hint(c, R.string.focus_hint)
-        }
-
-        section(c, SECTION_LOOK, R.string.section_look) {
-            row(c, R.string.text_brightness, "${extras.textOpacity}%") { v ->
-                v.showPopupMenu(configure = { m -> listOf(100, 80, 60, 40).forEachIndexed { i, p -> m.add(0, p, i, "$p%") } }) {
-                    extras.textOpacity = it.itemId; changed()
-                }
-            }
-            row(c, R.string.font, fontText()) { v ->
-                v.showPopupMenu(configure = { m ->
-                    m.add(0, Extras.FONT_DEFAULT, 0, R.string.font_default)
-                    m.add(0, Extras.FONT_SERIF, 1, R.string.font_serif)
-                    m.add(0, Extras.FONT_MONO, 2, R.string.font_mono)
-                }) {
-                    if (extras.font != it.itemId) {
-                        extras.font = it.itemId
-                        fragment.requireActivity().recreate()
-                    }
-                }
-            }
-        }
-
-        section(c, SECTION_BACKUP, R.string.section_backup) {
-            row(c, R.string.backup_settings, "") { backupFile.launch("olauncher-settings.json") }
-            row(c, R.string.restore_settings, "") { restoreFile.launch(arrayOf("application/json", "text/plain", "*/*")) }
-        }
+    private fun slot() = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
     }
 
-    private var openSection: Int = -1
+    /** Re-reads settings; call from onResume so returning from a system screen updates the rows. */
+    fun refresh() {
+        val home = homeSlot ?: return
+        val look = lookSlot ?: return
+        val apps = appsCard ?: return
+        val top = topSlot ?: return
+        if (extras.showNowPlaying && !NowPlaying.hasAccess(ctx)) extras.showNowPlaying = false
+        if (extras.showNextEvent && !NextEvent.hasPermission(ctx)) extras.showNextEvent = false
+        listOf(home, look, apps, top).forEach { it.removeAllViews() }
 
-    /** A tappable section title; its rows are added only while it is the open one. */
-    private fun section(parent: LinearLayout, id: Int, title: Int, rows: () -> Unit) {
-        val open = openSection == id
-        parent.addView(TextView(ctx, null, 0, R.style.TextSmall).apply {
-            text = (if (open) "▾  " else "▸  ") + ctx.getString(title)
-            setTextColor(primaryColor())
-            setPadding(dp(8), dp(14), dp(8), dp(6))
-            setOnClickListener {
-                openSection = if (open) -1 else id
-                refresh()
+        // Home screen card
+        row(home, R.string.persian_date, persianText()) { v ->
+            v.showPopupMenu(configure = { m ->
+                m.add(0, 0, 0, R.string.off)
+                m.add(0, 1, 1, R.string.persian_beside_fa)
+                m.add(0, 2, 2, R.string.persian_beside_en)
+                m.add(0, 3, 3, R.string.persian_only_fa)
+                m.add(0, 4, 4, R.string.persian_only_en)
+            }) {
+                extras.persianDate = when (it.itemId) {
+                    1, 2 -> Extras.PERSIAN_BESIDE
+                    3, 4 -> Extras.PERSIAN_ONLY
+                    else -> Extras.PERSIAN_OFF
+                }
+                extras.persianLatin = it.itemId == 2 || it.itemId == 4
+                changed()
             }
+        }
+        row(home, R.string.next_event, onOff(extras.showNextEvent)) {
+            if (extras.showNextEvent) { extras.showNextEvent = false; changed() }
+            else if (NextEvent.hasPermission(ctx)) { extras.showNextEvent = true; changed() }
+            else calendarPermission.launch(Manifest.permission.READ_CALENDAR)
+        }
+        row(home, R.string.now_playing, onOff(extras.showNowPlaying)) {
+            if (extras.showNowPlaying) { extras.showNowPlaying = false; changed() }
+            else if (NowPlaying.hasAccess(ctx)) { extras.showNowPlaying = true; changed() }
+            else {
+                ctx.showToast(R.string.now_playing_access)
+                fragment.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+        }
+        row(home, R.string.groups_on_home, onOff(extras.showGroupsOnHome)) {
+            extras.showGroupsOnHome = !extras.showGroupsOnHome; changed()
+        }
+
+        // Appearance card
+        row(look, R.string.text_brightness, "${extras.textOpacity}%") { v ->
+            v.showPopupMenu(configure = { m -> listOf(100, 80, 60, 40).forEachIndexed { i, p -> m.add(0, p, i, "$p%") } }) {
+                extras.textOpacity = it.itemId; changed()
+            }
+        }
+        row(look, R.string.font, fontText()) { v ->
+            v.showPopupMenu(configure = { m ->
+                m.add(0, Extras.FONT_DEFAULT, 0, R.string.font_default)
+                m.add(0, Extras.FONT_SERIF, 1, R.string.font_serif)
+                m.add(0, Extras.FONT_MONO, 2, R.string.font_mono)
+            }) {
+                if (extras.font != it.itemId) {
+                    extras.font = it.itemId
+                    fragment.requireActivity().recreate()
+                }
+            }
+        }
+
+        // Apps and search card
+        header(apps, R.string.section_apps)
+        row(apps, R.string.auto_open_single, onOff(extras.autoOpenSingle)) {
+            extras.autoOpenSingle = !extras.autoOpenSingle; changed()
+        }
+        row(apps, R.string.rank_by_usage, onOff(extras.sortByUsage)) {
+            extras.sortByUsage = !extras.sortByUsage; changed()
+        }
+        row(apps, R.string.mindful_pause, ctx.getString(R.string.mindful_value, extras.mindfulApps.size, extras.mindfulSeconds)) { v ->
+            v.showPopupMenu(configure = { m -> listOf(3, 5, 10, 15, 30).forEachIndexed { i, s -> m.add(0, s, i, ctx.getString(R.string.seconds_n, s)) } }) {
+                extras.mindfulSeconds = it.itemId; changed()
+            }
+        }
+        hint(apps, R.string.mindful_hint)
+        row(apps, R.string.focus_mode, focusText()) { v ->
+            v.showPopupMenu(configure = { m ->
+                m.add(0, 0, 0, R.string.off)
+                m.add(0, 1, 1, R.string.focus_set_hours)
+            }) { if (it.itemId == 0) { extras.focusEnabled = false; changed() } else askFocusHours() }
+        }
+        hint(apps, R.string.focus_hint)
+        hint(apps, R.string.groups_hint)
+
+        // Top card, beside Check for updates: plain actions in its own style
+        action(top, R.string.backup_settings) { backupFile.launch("settings.json") }
+        action(top, R.string.restore_settings) { restoreFile.launch(arrayOf("application/json", "text/plain", "*/*")) }
+    }
+
+    private fun action(parent: LinearLayout, title: Int, onClick: () -> Unit) {
+        parent.addView(TextView(ctx, null, 0, R.style.TextSmall).apply {
+            setText(title)
+            setPadding(dp(8), dp(16), dp(8), dp(8))
+            setOnClickListener { onClick() }
         })
-        if (open) rows()
     }
 
     private fun changed() {
