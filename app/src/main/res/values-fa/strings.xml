@@ -213,4 +213,7 @@
     <string name="back">برگشت</string>
     <string name="auto_open_single">باز شدن خودکار تنها نتیجه</string>
     <string name="wallpaper_dim">کم‌نور کردن والپیپر</string>
+    <string name="daily_verse">بیت روز</string>
+    <string name="verse_lock_screen">بیت روز روی صفحه‌ی قفل</string>
+    <string name="notification_permission_needed">برای این کار اجازه‌ی اعلان لازم است</string>
 </resources>

@@ -21,6 +21,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!--Used only for the optional "next event" line on the home screen-->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!--Used only for the optional daily couplet on the lock screen-->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"

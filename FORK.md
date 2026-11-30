@@ -101,3 +101,11 @@ one); the settings card is built in `ui/PlusSettings.kt`.
 
 The notification shade and quick settings are drawn by Android (System UI); no launcher can
 restyle them.
+
+## Couplet of the day
+`helper/Verses.kt` bundles 49 well-known classical couplets (Hafez, Saadi, Rumi, Khayyam,
+Ferdowsi), so it works offline; the date picks one, cycling through all of them.
+- Home screen → Persian couplet of the day: shown under the date; a tap shows the next one.
+- Home screen → Couplet on the lock screen: a quiet, ongoing notification
+  (`helper/VerseNotification.kt`), because no app can draw on the lock screen itself. It is
+  posted when the home screen first appears each day, with no alarm or background work.

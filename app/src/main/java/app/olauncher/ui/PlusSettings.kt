@@ -36,6 +36,18 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
             if (!granted) ctx.showToast(R.string.calendar_permission_needed)
             refresh()
         }
+    private val notificationPermission: ActivityResultLauncher<String> =
+        fragment.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) enableLockVerse() else ctx.showToast(R.string.notification_permission_needed)
+        }
+
+    private fun enableLockVerse() {
+        extras.verseOnLockScreen = true
+        extras.verseNotifiedDay = app.olauncher.helper.Verses.dayKey()
+        app.olauncher.helper.VerseNotification.show(ctx, app.olauncher.helper.Verses.ofDay())
+        refresh()
+    }
+
     private val backupFile = fragment.registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@registerForActivityResult
         try {
@@ -120,6 +132,18 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
                 ctx.showToast(R.string.now_playing_access)
                 fragment.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
+        }
+        row(home, R.string.daily_verse, onOff(extras.showVerse)) {
+            extras.showVerse = !extras.showVerse; changed()
+        }
+        row(home, R.string.verse_lock_screen, onOff(extras.verseOnLockScreen)) {
+            if (extras.verseOnLockScreen) {
+                extras.verseOnLockScreen = false
+                app.olauncher.helper.VerseNotification.cancel(ctx)
+                changed()
+            } else if (app.olauncher.helper.VerseNotification.canPost(ctx)) {
+                enableLockVerse()
+            } else notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         row(home, R.string.groups_on_home, onOff(extras.showGroupsOnHome)) {
             extras.showGroupsOnHome = !extras.showGroupsOnHome; changed()

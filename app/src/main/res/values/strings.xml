@@ -246,4 +246,7 @@
     <string name="back">Back</string>
     <string name="auto_open_single">Open the only match by itself</string>
     <string name="wallpaper_dim">Dim wallpaper</string>
+    <string name="daily_verse">Persian couplet of the day</string>
+    <string name="verse_lock_screen">Couplet on the lock screen</string>
+    <string name="notification_permission_needed">Notification permission is needed for this</string>
 </resources>

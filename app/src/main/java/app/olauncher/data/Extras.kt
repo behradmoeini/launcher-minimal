@@ -45,6 +45,15 @@ class Extras(context: Context) {
     var showNowPlaying: Boolean
         get() = prefs.getBoolean("now_playing", false)
         set(v) = prefs.edit { putBoolean("now_playing", v) }
+    var showVerse: Boolean
+        get() = prefs.getBoolean("verse_home", false)
+        set(v) = prefs.edit { putBoolean("verse_home", v) }
+    var verseOnLockScreen: Boolean
+        get() = prefs.getBoolean("verse_lock", false)
+        set(v) = prefs.edit { putBoolean("verse_lock", v) }
+    var verseNotifiedDay: String
+        get() = prefs.getString("verse_day", "").orEmpty()
+        set(v) = prefs.edit { putString("verse_day", v) }
     var showGroupsOnHome: Boolean
         get() = prefs.getBoolean("groups_home", true)
         set(v) = prefs.edit { putBoolean("groups_home", v) }

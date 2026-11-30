@@ -106,6 +106,11 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
             }
         } else binding.tvNextEvent.isVisible = false
 
+        if (extras.showVerse) {
+            if (shownVerse == null) shownVerse = app.olauncher.helper.Verses.ofDay()
+            showVerse(shownVerse!!)
+        } else binding.tvVerse.isVisible = false
+
         val groups = if (extras.showGroupsOnHome) extras.allGroups() else emptyList()
         binding.homeGroups.isVisible = groups.isNotEmpty()
         if (groups.isNotEmpty()) {
@@ -128,7 +133,27 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
     private fun refreshDateTimeVisibility() {
         val b = _binding ?: return
         b.dateTimeLayout.isVisible = prefs.dateTimeVisibility != Constants.DateTime.OFF ||
-                b.tvNextEvent.isVisible || b.tvNowPlaying.isVisible
+                b.tvNextEvent.isVisible || b.tvNowPlaying.isVisible || b.tvVerse.isVisible
+    }
+
+    // The couplet of the day; a tap shows the next one, until the day changes.
+    private var shownVerse: app.olauncher.helper.Verse? = null
+    private var shownVerseDay = ""
+
+    private fun showVerse(verse: app.olauncher.helper.Verse) {
+        val day = app.olauncher.helper.Verses.dayKey()
+        if (shownVerseDay != day && shownVerseDay.isNotEmpty()) {
+            shownVerseDay = day
+            return showVerse(app.olauncher.helper.Verses.ofDay())
+        }
+        shownVerseDay = day
+        shownVerse = verse
+        val text = android.text.SpannableStringBuilder("${verse.first}\n${verse.second}\n")
+        val start = text.length
+        text.append(verse.poet)
+        text.setSpan(android.text.style.RelativeSizeSpan(0.8f), start, text.length, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        binding.tvVerse.text = text
+        binding.tvVerse.isVisible = true
     }
 
     private var textAlpha = 1f
@@ -339,6 +364,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
         binding.tvScreenTime.setOnClickListener(this)
         binding.tvScreenTime.setOnLongClickListener(this)
         binding.tvNextEvent.setOnClickListener { openCalendarApp() }
+        binding.tvVerse.setOnClickListener { shownVerse?.let { showVerse(app.olauncher.helper.Verses.next(it)) } }
         binding.tvNowPlaying.setOnClickListener { nowPlaying?.togglePlayPause() }
         binding.tvNowPlaying.setOnLongClickListener { nowPlaying?.openPlayer(); true }
         binding.homeGroups.movementMethod = android.text.method.LinkMovementMethod.getInstance()

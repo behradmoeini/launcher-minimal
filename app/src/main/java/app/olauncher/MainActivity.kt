@@ -158,6 +158,7 @@ class MainActivity : AppCompatActivity() {
         viewModel.isPrivateSpaceToggling = false
         viewModel.refreshAppListIfStale()
         checkForUpdate()
+        postDailyVerse()
         requestDefaultLauncherIfNeeded()
     }
 
@@ -220,6 +221,15 @@ class MainActivity : AppCompatActivity() {
         if (System.currentTimeMillis() - prefs.defaultLauncherAskedAt < 24 * 60 * 60 * 1000L) return
         prefs.defaultLauncherAskedAt = System.currentTimeMillis()
         viewModel.resetLauncherLiveData.call()
+    }
+
+    private fun postDailyVerse() {
+        val extras = app.olauncher.data.Extras(this)
+        if (!extras.verseOnLockScreen) return
+        val day = app.olauncher.helper.Verses.dayKey()
+        if (extras.verseNotifiedDay == day) return
+        extras.verseNotifiedDay = day
+        app.olauncher.helper.VerseNotification.show(this, app.olauncher.helper.Verses.ofDay())
     }
 
     private fun checkForUpdate() = updatePrompt.checkAndShow()
