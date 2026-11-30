@@ -119,6 +119,10 @@ class MainActivity : AppCompatActivity() {
             viewModel.resetLauncherLiveData.call()
         }
 
+        // Daily wallpaper is removed in this build: stop a job a previous version scheduled.
+        // The wallpaper currently set stays as it is.
+        if (prefs.dailyWallpaper) viewModel.cancelWallpaperWorker()
+
         initObservers(viewModel)
         viewModel.getAppList()
         if (savedInstanceState == null && intent?.action == ACTION_OPEN_APP_DRAWER) viewModel.openAppDrawer.value = ""
@@ -390,12 +394,8 @@ class MainActivity : AppCompatActivity() {
                     prefs.userState = Constants.UserState.WALLPAPER
             }
 
-            Constants.UserState.WALLPAPER -> {
-                if (prefs.wallpaperMsgShown || prefs.dailyWallpaper)
-                    prefs.userState = Constants.UserState.REVIEW
-                else if (isOlauncherDefault(this))
-                    viewModel.showDialog.postValue(Constants.Dialog.WALLPAPER)
-            }
+            // Daily wallpaper is removed in this build, so its suggestion is skipped
+            Constants.UserState.WALLPAPER -> prefs.userState = Constants.UserState.REVIEW
 
             // The review, rate, share and Pro prompts pointed at upstream's store listing; this
             // build ships from GitHub and asks for nothing.

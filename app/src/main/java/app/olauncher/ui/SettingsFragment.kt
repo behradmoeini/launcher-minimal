@@ -83,6 +83,8 @@ class SettingsFragment : BaseFragment(), View.OnClickListener, View.OnLongClickL
         populateProMessage()
         populateKeyboardText()
         populatePrivateSpaceEntry()
+        // Daily wallpaper is removed in this build
+        (binding.dailyWallpaper.parent as? View)?.visibility = View.GONE
         plusSettings.attach(binding.plusSection)
         populateScreenTimeOnOff()
         populateLockSettings()

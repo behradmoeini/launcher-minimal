@@ -71,4 +71,6 @@ one); the settings card is built in `ui/PlusSettings.kt`.
 - **Groups**: long press → Group. Groups show on the home screen; `#name` in search lists one.
 - **Focus mode**: during the chosen hours the app list shows only group `#focus`.
 - **Text brightness** and **font** (default / serif / mono).
+- Daily wallpaper is removed: its settings row is hidden, a job a previous version scheduled is
+  cancelled on start (the wallpaper already set stays), and its suggestion dialog is skipped.
 - **Back up / restore settings** as one JSON file (`helper/SettingsBackup.kt`).
