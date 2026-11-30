@@ -131,6 +131,12 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
                 extras.textOpacity = it.itemId; changed()
             }
         }
+        row(look, R.string.wallpaper_dim, if (extras.wallpaperDim == 0) ctx.getString(R.string.off) else "${extras.wallpaperDim}%") { v ->
+            v.showPopupMenu(configure = { m ->
+                m.add(0, 0, 0, R.string.off)
+                listOf(20, 35, 50).forEachIndexed { i, p -> m.add(0, p, i + 1, "$p%") }
+            }) { extras.wallpaperDim = it.itemId; changed() }
+        }
         row(look, R.string.font, fontText()) { v ->
             v.showPopupMenu(configure = { m ->
                 m.add(0, Extras.FONT_DEFAULT, 0, R.string.font_default)

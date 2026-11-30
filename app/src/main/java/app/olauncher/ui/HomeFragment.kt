@@ -37,7 +37,9 @@ import app.olauncher.helper.dpToPx
 import app.olauncher.helper.expandNotificationDrawer
 import app.olauncher.helper.getChangedAppTheme
 import app.olauncher.helper.getUserHandleFromString
+import app.olauncher.helper.isEinkDisplay
 import app.olauncher.helper.isPackageInstalled
+import app.olauncher.helper.isSystemAnimationsDisabled
 import app.olauncher.helper.openAlarmApp
 import app.olauncher.helper.openCalendar
 import app.olauncher.helper.openCameraApp
@@ -84,9 +86,12 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
     // The lines this fork adds under the date, the groups row and the text dimming
     private fun populateExtras() {
-        val alpha = extras.textOpacity.coerceIn(20, 100) / 100f
-        binding.dateTimeLayout.alpha = alpha
-        binding.homeAppsLayout.alpha = alpha
+        textAlpha = extras.textOpacity.coerceIn(20, 100) / 100f
+        if (!entering) {
+            binding.dateTimeLayout.alpha = textAlpha
+            binding.homeAppsLayout.alpha = textAlpha
+        }
+        binding.wallpaperDim.alpha = extras.wallpaperDim.coerceIn(0, 80) / 100f
 
         if (extras.showNextEvent) {
             val ctx = requireContext().applicationContext
@@ -126,8 +131,36 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
                 b.tvNextEvent.isVisible || b.tvNowPlaying.isVisible
     }
 
+    private var textAlpha = 1f
+    private var entering = false
+
+    // Coming back to the home screen, the clock and the apps rise into place: 220 ms, a few dp,
+    // a short stagger. Skipped when the system animations are off or on e-ink screens.
+    private fun playEntrance() {
+        val ctx = context ?: return
+        if (ctx.isSystemAnimationsDisabled() || ctx.isEinkDisplay()) return
+        val views = listOf(binding.dateTimeLayout, binding.homeAppsLayout)
+        val shift = 14 * resources.displayMetrics.density
+        textAlpha = extras.textOpacity.coerceIn(20, 100) / 100f
+        entering = true
+        views.forEachIndexed { i, v ->
+            v.animate().cancel()
+            v.alpha = 0f
+            v.translationY = shift
+            v.animate()
+                .alpha(textAlpha)
+                .translationY(0f)
+                .setStartDelay(i * 40L)
+                .setDuration(220)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+                .withEndAction { entering = false }
+                .start()
+        }
+    }
+
     override fun onStart() {
         super.onStart()
+        playEntrance()
         if (extras.showNowPlaying) {
             nowPlaying = app.olauncher.helper.NowPlaying(requireContext().applicationContext) { line ->
                 val b = _binding ?: return@NowPlaying
@@ -738,6 +771,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
             override fun onSwipeUp() {
                 super.onSwipeUp()
+                _binding?.root?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                 showAppList(Constants.FLAG_LAUNCH_APP)
             }
 
@@ -748,6 +782,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
             override fun onLongClick() {
                 super.onLongClick()
+                _binding?.root?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                 try {
                     findNavController().navigate(R.id.action_mainFragment_to_settingsFragment)
                     viewModel.firstOpen(false)
@@ -786,6 +821,7 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
             override fun onSwipeUp() {
                 super.onSwipeUp()
+                _binding?.root?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                 showAppList(Constants.FLAG_LAUNCH_APP)
             }
 

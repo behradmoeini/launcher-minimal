@@ -431,8 +431,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Upstream also restarted the whole launcher every 4 hours and wiped its cache, which
+    // rebuilt everything for nothing. It now restarts only when the theme check finds the
+    // colours wrong.
     private fun restartLauncherOrCheckTheme(forceRestart: Boolean = false) {
-        if (forceRestart || prefs.launcherRestartTimestamp.hasBeenHours(4)) {
+        if (forceRestart) {
             prefs.launcherRestartTimestamp = System.currentTimeMillis()
             cacheDir.deleteRecursively()
             recreate()

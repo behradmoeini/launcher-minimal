@@ -14,8 +14,21 @@ object NextEvent {
     fun hasPermission(context: Context) =
         context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
+    private var cached: String? = null
+    private var cachedAt = 0L
+
+    /** Cached for two minutes: returning to the home screen often should not query each time. */
+    @Synchronized
     fun line(context: Context): String? {
         if (!hasPermission(context)) return null
+        val nowMs = System.currentTimeMillis()
+        if (nowMs - cachedAt < 2 * 60 * 1000L) return cached
+        return query(context).also { cached = it; cachedAt = nowMs }
+    }
+
+    fun invalidate() { cachedAt = 0L }
+
+    private fun query(context: Context): String? {
         val now = System.currentTimeMillis()
         val end = now + 24 * 60 * 60 * 1000L
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {

@@ -54,6 +54,10 @@ class Extras(context: Context) {
     var textOpacity: Int
         get() = prefs.getInt("text_opacity", 100)
         set(v) = prefs.edit { putInt("text_opacity", v) }
+    /** Black over the wallpaper on the home screen, in percent (0 = off). */
+    var wallpaperDim: Int
+        get() = prefs.getInt("wallpaper_dim", 0)
+        set(v) = prefs.edit { putInt("wallpaper_dim", v) }
     var font: Int
         get() = prefs.getInt("font", FONT_DEFAULT)
         set(v) = prefs.edit { putInt("font", v) }

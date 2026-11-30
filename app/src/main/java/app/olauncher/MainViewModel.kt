@@ -499,8 +499,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun getTodaysScreenTime() {
-        // Skip the once-a-minute limit when there's nothing to show yet, e.g. after a process restart
-        if (screenTimeValue.value != null && prefs.screenTimeLastUpdated.hasBeenMinutes(1).not()) return
+        // Reading the day's usage log is the heaviest thing on the home screen: at most every
+        // 5 minutes. Skip the limit when there's nothing to show yet, e.g. after a process restart
+        if (screenTimeValue.value != null && prefs.screenTimeLastUpdated.hasBeenMinutes(5).not()) return
         if (screenTimeJob?.isActive == true) return
 
         screenTimeJob = viewModelScope.launch {

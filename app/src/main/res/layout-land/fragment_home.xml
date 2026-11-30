@@ -8,6 +8,15 @@
     android:orientation="vertical"
     tools:context=".ui.HomeFragment">
 
+    <!-- Optional dim over the wallpaper, so text stays readable on busy wallpapers -->
+    <View
+        android:id="@+id/wallpaperDim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/black"
+        android:alpha="0"
+        android:importantForAccessibility="no" />
+
     <!-- Placeholder layout for locking screen-->
     <FrameLayout
         android:id="@+id/lock"
@@ -41,6 +50,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-light"
+            android:fontFeatureSettings="tnum"
+            android:letterSpacing="-0.02"
             android:format12Hour="h:mm"
             android:textSize="@dimen/time_size"
             tools:text="02:34" />

@@ -245,4 +245,5 @@
     <string name="more">More</string>
     <string name="back">Back</string>
     <string name="auto_open_single">Open the only match by itself</string>
+    <string name="wallpaper_dim">Dim wallpaper</string>
 </resources>

@@ -83,3 +83,21 @@ one); the settings card is built in `ui/PlusSettings.kt`.
   shows Rename, Pause, Group, Back.
 - About/FAQ, the first-open About dialog and the footer links (privacy, share, rate, GitHub,
   X, upstream's other apps) are hidden.
+
+## Battery
+- Double-tap-to-lock's accessibility service runs in the launcher's own process instead of a
+  second, always-alive `:serviceProcess`.
+- No more full launcher restart (and cache wipe) every 4 hours; it restarts only when the theme
+  check finds the colours wrong.
+- Screen time reads the day's usage log at most every 5 minutes (was 1).
+- The calendar line is cached for 2 minutes.
+- The app list is cached and rebuilt on package events (see Performance).
+
+## Look
+- Coming back home, the clock and the apps rise into place (220 ms; skipped with animations off
+  or on e-ink). The clock uses tabular digits so it does not shift as minutes change.
+- Haptic tick on swipe up to the app list and on the long press that opens settings.
+- Appearance → Dim wallpaper: 20/35/50 % black over the wallpaper, for readable text.
+
+The notification shade and quick settings are drawn by Android (System UI); no launcher can
+restyle them.
