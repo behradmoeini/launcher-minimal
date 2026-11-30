@@ -267,4 +267,5 @@
     </plurals>
     <string name="verse_font">Couplet font</string>
     <string name="font_nastaliq">Nastaliq</string>
+    <string name="font_vazir">Vazir</string>
 </resources>

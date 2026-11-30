@@ -216,15 +216,23 @@ class HomeFragment : BaseFragment(), View.OnClickListener, View.OnLongClickListe
 
     private fun styleVerse() {
         val v = binding.tvVerse
-        if (extras.verseNastaliq) {
-            v.typeface = androidx.core.content.res.ResourcesCompat.getFont(requireContext(), R.font.nastaliq)
-            // IranNastaliq draws small for its point size and needs room for its descenders
-            v.textSize = 24f
-            v.setLineSpacing(0f, 1.15f)
-        } else {
-            v.typeface = null
-            v.textSize = 14f
-            v.setLineSpacing(0f, 1.25f)
+        when (extras.verseFont) {
+            1 -> {
+                // IranNastaliq draws small for its point size and needs room for its descenders
+                v.typeface = androidx.core.content.res.ResourcesCompat.getFont(requireContext(), R.font.nastaliq)
+                v.textSize = 24f
+                v.setLineSpacing(0f, 1.15f)
+            }
+            2 -> {
+                v.typeface = null
+                v.textSize = 14f
+                v.setLineSpacing(0f, 1.25f)
+            }
+            else -> {
+                v.typeface = androidx.core.content.res.ResourcesCompat.getFont(requireContext(), R.font.vazirmatn)
+                v.textSize = 15f
+                v.setLineSpacing(0f, 1.45f)
+            }
         }
     }
 

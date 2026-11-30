@@ -234,4 +234,5 @@
     </plurals>
     <string name="verse_font">فونت بیت</string>
     <string name="font_nastaliq">نستعلیق</string>
+    <string name="font_vazir">وزیر</string>
 </resources>

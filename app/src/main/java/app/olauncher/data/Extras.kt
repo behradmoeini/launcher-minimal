@@ -90,9 +90,10 @@ class Extras(context: Context) {
         get() = placement(W_GROUPS) != OFF
         set(v) = setPlacement(W_GROUPS, if (v) BOTTOM else OFF)
 
-    var verseNastaliq: Boolean
-        get() = prefs.getBoolean("verse_nastaliq", true)
-        set(v) = prefs.edit { putBoolean("verse_nastaliq", v) }
+    /** Couplet font: 0 Vazirmatn, 1 IranNastaliq, 2 the system font. */
+    var verseFont: Int
+        get() = prefs.getInt("verse_font", 0)
+        set(v) = prefs.edit { putInt("verse_font", v) }
     var verseOnLockScreen: Boolean
         get() = prefs.getBoolean("verse_lock", false)
         set(v) = prefs.edit { putBoolean("verse_lock", v) }

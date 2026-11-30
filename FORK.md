@@ -115,7 +115,8 @@ Every home-screen line is a widget with a placement — Top (under the clock), B
 apps) or Off — and an order (`Extras.placement`, `Extras.widgetOrder`); `HomeFragment.arrangeWidgets`
 moves the views into the two containers. Widgets: next event, now playing, couplet of the day,
 note (one line, long press to edit), day and year progress, days to Nowruz, groups.
-The couplet is set in IranNastaliq (the font Ganjoor uses; SIL OFL, `licenses/OFL-IranNastaliq.txt`,
+The couplet is set in Vazirmatn by default (Ganjoor's verse font), or IranNastaliq (Ganjoor's title font;
+both SIL OFL, see `licenses/`,
 shipped unmodified because of its reserved font name), switchable to the default font.
 
 ## Battery, second pass

@@ -245,8 +245,11 @@ class PlusSettings(private val fragment: Fragment, private val onHomeChanged: ()
             }
         }
         hint(card, R.string.widgets_hint)
-        row(card, R.string.verse_font, ctx.getString(if (extras.verseNastaliq) R.string.font_nastaliq else R.string.font_default)) {
-            extras.verseNastaliq = !extras.verseNastaliq; changed()
+        val fontNames = listOf(R.string.font_vazir, R.string.font_nastaliq, R.string.font_default)
+        row(card, R.string.verse_font, ctx.getString(fontNames[extras.verseFont.coerceIn(0, 2)])) { v ->
+            v.showPopupMenu(configure = { m -> fontNames.forEachIndexed { i, n -> m.add(0, i, i, n) } }) {
+                extras.verseFont = it.itemId; changed()
+            }
         }
         row(card, R.string.verse_lock_screen, onOff(extras.verseOnLockScreen)) {
             if (extras.verseOnLockScreen) {
